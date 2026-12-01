@@ -769,16 +769,42 @@ input:checked + .slider:before {
 
 .mof-qr-row {
   display: flex;
-  justify-content: space-around;
+  justify-content: space-between;
   align-items: center;
   gap: 6px;
-  margin-top: 4px;
+  margin-top: 6px;
+  padding: 0 2px;
 }
 
-.mof-qr-row canvas {
-  width: 82px !important;
-  height: 82px !important;
-  image-rendering: pixelated;
+.mof-qr-box {
+  width: 78px;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mof-qr-box svg,
+.mof-qr-box img {
+  width: 78px !important;
+  height: 78px !important;
+  display: block;
+}
+
+.detail-store-qr {
+  width: 74px;
+  height: 74px;
+  margin: 4px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-store-qr svg,
+.detail-store-qr img {
+  width: 74px !important;
+  height: 74px !important;
+  display: block;
 }
 
 .mof-detail-section {
@@ -794,22 +820,83 @@ input:checked + .slider:before {
     size: 58mm auto;
     margin: 0;
   }
-  body * {
-    visibility: hidden;
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 58mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    display: block !important;
   }
-  .receipt-wrapper, .receipt-wrapper * {
-    visibility: visible;
+  body > *:not(#receiptModalBackdrop) {
+    display: none !important;
+  }
+  #receiptModalBackdrop {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: 58mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+  #receiptModalBackdrop .modal-card {
+    display: block !important;
+    position: static !important;
+    width: 58mm !important;
+    max-width: 58mm !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+  #receiptModalBackdrop .modal-header,
+  #receiptModalBackdrop .modal-footer,
+  #receiptModeBanner {
+    display: none !important;
+  }
+  #receiptModalBackdrop .modal-body {
+    display: block !important;
+    position: static !important;
+    width: 58mm !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
   }
   .receipt-wrapper {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 57mm !important;
-    padding: 0 2mm !important;
+    display: block !important;
+    position: static !important;
+    width: 54mm !important;
+    max-width: 54mm !important;
+    margin: 0 !important;
+    padding: 1mm 1.5mm 4mm !important;
     border: none !important;
     box-shadow: none !important;
-    background: #fff !important;
-    color: #000 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+  .mof-invoice-proof,
+  .mof-detail-section {
+    width: 51mm !important;
+    max-width: 51mm !important;
+    margin: 0 auto !important;
+    padding: 2px 0 6px !important;
   }
 }
 

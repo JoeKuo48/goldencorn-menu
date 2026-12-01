@@ -972,6 +972,21 @@ function formatInvNum(inv) {
     return s.length === 10 ? `${s.slice(0, 2)}-${s.slice(2)}` : s;
 }
 
+function parseTaiwanDate(raw) {
+    if (!raw) return new Date();
+    const s = String(raw).trim();
+    let d = new Date(s);
+    if (isNaN(d)) return new Date();
+    // 後端 TaiwanTimeHelper.Now 已是台灣時間卻帶 Z，會導致瀏覽器多加 8 小時
+    if (s.endsWith("Z")) {
+        const diffMins = Math.floor((new Date() - d) / 60000);
+        if (diffMins < -240) {
+            d = new Date(d.getTime() - 8 * 3600 * 1000);
+        }
+    }
+    return d;
+}
+
 function getTaiwanRocPeriod(dateObj) {
     const d = dateObj instanceof Date && !isNaN(dateObj) ? dateObj : new Date();
     const rocYear = d.getFullYear() - 1911;
@@ -1054,7 +1069,7 @@ async function renderReceiptView(data, forcedPrintMode = null) {
 
     let proofHtml = "";
     if (showInvoiceProof) {
-        const issuedDate = o.invoiceIssuedAt ? new Date(o.invoiceIssuedAt) : new Date();
+        const issuedDate = parseTaiwanDate(o.invoiceIssuedAt);
         proofHtml = `
             <div class="mof-invoice-proof">
                 <div class="mof-seller-name">${data.sellerName || "微倫米有限公司"}</div>
@@ -1076,8 +1091,8 @@ async function renderReceiptView(data, forcedPrintMode = null) {
                     <svg id="mofBarcodeSvg"></svg>
                 </div>
                 <div class="mof-qr-row">
-                    <canvas id="mofQrLeft"></canvas>
-                    <canvas id="mofQrRight"></canvas>
+                    <div id="mofQrLeft" class="mof-qr-box"></div>
+                    <div id="mofQrRight" class="mof-qr-box"></div>
                 </div>
             </div>
         `;
@@ -1097,6 +1112,7 @@ async function renderReceiptView(data, forcedPrintMode = null) {
 
     let payStr = "現場收款 (現金)";
     if (o.paymentMethod === "LinePay") payStr = "LINE Pay";
+    if (o.paymentMethod === "UberEats") payStr = "Uber Eats";
     if (o.paymentMethod === "BankTransfer") payStr = `銀行轉帳(末5碼:${o.transferLast5 || '-'})`;
 
     let invNoteHtml = "";
@@ -1139,7 +1155,7 @@ async function renderReceiptView(data, forcedPrintMode = null) {
 
             <div class="receipt-footer">
                 <div style="font-weight:700; margin-bottom:4px;">掃碼線上預約點餐 · 免現場久候</div>
-                <canvas id="detailStoreQr" style="margin:2px auto; display:block;"></canvas>
+                <div id="detailStoreQr" class="detail-store-qr"></div>
                 <div style="margin-top:3px; font-size:10px;">Golden Corn 慢靈魂製造所 · 現點現做</div>
             </div>
         </div>
@@ -1152,13 +1168,29 @@ async function renderReceiptView(data, forcedPrintMode = null) {
     } : null);
 }
 
+function renderQrSvgInto(elementId, text, ecLevel = "L") {
+    const el = document.getElementById(elementId);
+    if (!el || !text || typeof qrcode === "undefined") return;
+    try {
+        if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs["UTF-8"]) {
+            qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+        }
+        const qr = qrcode(0, ecLevel);
+        qr.addData(String(text), "Byte");
+        qr.make();
+        el.innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
+    } catch (err) {
+        console.error(`QR render error (${elementId}):`, err);
+    }
+}
+
 async function renderReceiptBarcodesAndQrs(invCodes) {
     if (invCodes && invCodes.barcode && typeof JsBarcode !== "undefined") {
         try {
             JsBarcode("#mofBarcodeSvg", invCodes.barcode, {
                 format: "CODE39",
-                width: 1.15,
-                height: 36,
+                width: 1.1,
+                height: 34,
                 displayValue: false,
                 margin: 0
             });
@@ -1167,24 +1199,13 @@ async function renderReceiptBarcodesAndQrs(invCodes) {
         }
     }
 
-    if (typeof QRCode !== "undefined") {
-        if (invCodes && invCodes.qrLeft) {
-            const leftCanvas = document.getElementById("mofQrLeft");
-            if (leftCanvas) {
-                try { await QRCode.toCanvas(leftCanvas, invCodes.qrLeft, { width: 84, margin: 0, errorCorrectionLevel: "L" }); } catch (e) {}
-            }
-        }
-        if (invCodes && invCodes.qrRight) {
-            const rightCanvas = document.getElementById("mofQrRight");
-            if (rightCanvas) {
-                try { await QRCode.toCanvas(rightCanvas, invCodes.qrRight, { width: 84, margin: 0, errorCorrectionLevel: "L" }); } catch (e) {}
-            }
-        }
-        const storeQr = document.getElementById("detailStoreQr");
-        if (storeQr) {
-            try { await QRCode.toCanvas(storeQr, window.location.origin + "/menu.html", { width: 78, margin: 0, errorCorrectionLevel: "M" }); } catch (e) {}
-        }
+    if (invCodes && invCodes.qrLeft) {
+        renderQrSvgInto("mofQrLeft", invCodes.qrLeft, "L");
     }
+    if (invCodes && invCodes.qrRight) {
+        renderQrSvgInto("mofQrRight", invCodes.qrRight, "L");
+    }
+    renderQrSvgInto("detailStoreQr", window.location.origin + "/menu.html", "M");
 }
 
 function printCurrentReceipt() {
