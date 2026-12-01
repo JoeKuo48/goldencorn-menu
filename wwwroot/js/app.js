@@ -948,6 +948,32 @@ function setPaymentMethod(method) {
     }
 }
 
+function setInvoiceMode(mode) {
+    const modeInput = document.getElementById("orderInvoiceMode");
+    if (modeInput) modeInput.value = mode;
+
+    ["Paper", "Carrier", "TaxId"].forEach(k => {
+        const el = document.getElementById("btnInv" + k);
+        if (el) el.classList.remove("active");
+    });
+
+    const activeBtn = document.getElementById(
+        mode === "carrier" ? "btnInvCarrier" : (mode === "taxid" ? "btnInvTaxId" : "btnInvPaper")
+    );
+    if (activeBtn) activeBtn.classList.add("active");
+
+    const cGrp = document.getElementById("invoiceCarrierGroup");
+    const tGrp = document.getElementById("invoiceTaxIdGroup");
+    if (cGrp) cGrp.style.display = mode === "carrier" ? "block" : "none";
+    if (tGrp) tGrp.style.display = mode === "taxid" ? "block" : "none";
+
+    if (mode === "carrier") {
+        const inp = document.getElementById("orderCarrierId");
+        const saved = localStorage.getItem("gc_last_carrier");
+        if (inp && !inp.value && saved) inp.value = saved;
+    }
+}
+
 // 7. Checkout & Payment Confirmation
 async function submitOrder() {
     if (cart.length === 0) {
@@ -962,6 +988,31 @@ async function submitOrder() {
     const pickupTime = (document.getElementById("orderPickupTime")?.value || "").trim();
     const paymentMethod = document.getElementById("orderPaymentMethod")?.value || "Cash";
     const customerNote = (document.getElementById("orderCustomerNote")?.value || "").trim();
+    const invoiceMode = document.getElementById("orderInvoiceMode")?.value || "paper";
+    let carrierId = null;
+    let buyerTaxId = null;
+    let buyerTitle = null;
+
+    if (invoiceMode === "carrier") {
+        let rawCarrier = (document.getElementById("orderCarrierId")?.value || "").trim().toUpperCase().replace(/\s/g, "");
+        if (rawCarrier && !rawCarrier.startsWith("/") && rawCarrier.length === 7) rawCarrier = "/" + rawCarrier;
+        if (!/^\/[0-9A-Z.\-+]{7}$/.test(rawCarrier)) {
+            showToast("手機條碼載具格式錯誤（應為 / 開頭共 8 碼，例如 /ABC+123）");
+            document.getElementById("orderCarrierId")?.focus();
+            return;
+        }
+        carrierId = rawCarrier;
+        localStorage.setItem("gc_last_carrier", carrierId);
+    } else if (invoiceMode === "taxid") {
+        const rawTax = (document.getElementById("orderBuyerTaxId")?.value || "").trim();
+        if (!/^\d{8}$/.test(rawTax)) {
+            showToast("公司統一編號須為 8 碼數字");
+            document.getElementById("orderBuyerTaxId")?.focus();
+            return;
+        }
+        buyerTaxId = rawTax;
+        buyerTitle = (document.getElementById("orderBuyerTitle")?.value || "").trim() || null;
+    }
 
     if (!name) {
         showToast("請填寫訂購人姓名");
@@ -1020,6 +1071,9 @@ async function submitOrder() {
         pickupTime: pickupTime || "儘速製作",
         paymentMethod: paymentMethod,
         customerNote: customerNote,
+        carrierId: carrierId,
+        buyerTaxId: buyerTaxId,
+        buyerTitle: buyerTitle,
         items: cart.map(item => ({
             menuItemId: item.menuItemId,
             quantity: item.quantity,
@@ -1213,6 +1267,21 @@ function renderOrderTrackerData(order) {
         if (order.paymentMethod === "LinePay") payText = "🟡 線上先 LINE Pay (取餐請出示付款截圖)";
         if (order.paymentMethod === "BankTransfer") payText = `🏦 銀行轉帳 (待核帳 · 末五碼: ${order.transferLast5 || '已備註'})`;
         payEl.textContent = payText;
+    }
+
+    const invEl = document.getElementById("trackerInvoiceInfo");
+    if (invEl) {
+        if (order.invoiceStatus === "Issued" && order.invoiceNumber) {
+            invEl.textContent = order.carrierId
+                ? `✅ 已開立 ${order.invoiceNumber}（已存載具 ${order.carrierId}）`
+                : `✅ 已開立紙本發票 ${order.invoiceNumber}`;
+        } else if (order.buyerTaxId) {
+            invEl.textContent = `🏢 公司統編 ${order.buyerTaxId}（接單/付款時開立）`;
+        } else if (order.carrierId) {
+            invEl.textContent = `📱 手機載具 ${order.carrierId}（開立後自動存雲端）`;
+        } else {
+            invEl.textContent = "🧾 紙本發票（隨餐附上）";
+        }
     }
 
     const totalEl = document.getElementById("trackerTotalAmount");

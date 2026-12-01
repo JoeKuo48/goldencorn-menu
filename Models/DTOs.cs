@@ -13,6 +13,9 @@ namespace GoldenCornOrder.Models
         public string? CustomerNote { get; set; }
         public string PaymentMethod { get; set; } = "Cash"; // Cash, LinePay, BankTransfer
         public string? TransferLast5 { get; set; } // 轉帳後五碼
+        public string? CarrierId { get; set; } // 手機條碼載具 (/XXXXXXX)
+        public string? BuyerTaxId { get; set; } // 公司統編 (8碼)
+        public string? BuyerTitle { get; set; } // 公司抬頭
         public List<CreateOrderItemDto> Items { get; set; } = new();
     }
 
@@ -35,6 +38,8 @@ namespace GoldenCornOrder.Models
         public string PaymentMethod { get; set; } = "Cash";
         public string PaymentStatus { get; set; } = "Unpaid";
         public string? TransferLast5 { get; set; }
+        public string? CarrierId { get; set; }
+        public string? BuyerTaxId { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
@@ -52,6 +57,16 @@ namespace GoldenCornOrder.Models
         public string PaymentMethod { get; set; } = "Cash";
         public string PaymentStatus { get; set; } = "Unpaid";
         public string? TransferLast5 { get; set; }
+        public string? CarrierId { get; set; }
+        public string? BuyerTaxId { get; set; }
+        public string? BuyerTitle { get; set; }
+        public string? InvoiceStatus { get; set; }
+        public string? InvoiceNumber { get; set; }
+        public string? InvoiceRandomNumber { get; set; }
+        public string? InvoiceBarcode { get; set; }
+        public string? InvoiceQrLeft { get; set; }
+        public string? InvoiceQrRight { get; set; }
+        public DateTime? InvoiceIssuedAt { get; set; }
         public decimal TotalAmount { get; set; }
         public string OrderStatus { get; set; } = "Pending";
         public DateTime CreatedAt { get; set; }
@@ -136,5 +151,31 @@ namespace GoldenCornOrder.Models
         public string? Description { get; set; }
         public int DisplayOrder { get; set; } = 1;
         public bool IsActive { get; set; } = true;
+    }
+
+    public class CollectAndInvoiceDto
+    {
+        public string? CarrierId { get; set; }
+        public string? BuyerTaxId { get; set; }
+        public string? BuyerTitle { get; set; }
+        public string? PaymentMethod { get; set; }
+    }
+
+    public class ManualInvoiceDto
+    {
+        public decimal Amount { get; set; }
+        public string? ItemName { get; set; }
+        public string? Source { get; set; } // UberEats, WalkIn
+        public string? CarrierId { get; set; }
+        public string? BuyerTaxId { get; set; }
+        public string? BuyerTitle { get; set; }
+        public string? Remark { get; set; }
+    }
+
+    public class VoidInvoiceDto
+    {
+        public int? OrderId { get; set; }
+        public string InvoiceNumber { get; set; } = string.Empty;
+        public string? Reason { get; set; }
     }
 }

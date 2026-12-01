@@ -13,20 +13,46 @@ namespace GoldenCornOrder.Data
             context.Database.EnsureCreated();
 
             // Auto-migrate: Ensure "StockQuantity" column exists on MenuItems table
+            // and Amego e-invoice columns exist on Orders table
             try
             {
                 var provider = context.Database.ProviderName ?? "";
                 if (provider.Contains("Npgsql", StringComparison.OrdinalIgnoreCase))
                 {
                     context.Database.ExecuteSqlRaw(@"ALTER TABLE ""MenuItems"" ADD COLUMN IF NOT EXISTS ""StockQuantity"" integer NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""CarrierId"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""BuyerTaxId"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""BuyerTitle"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""InvoiceStatus"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""InvoiceNumber"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""InvoiceRandomNumber"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""InvoiceBarcode"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""InvoiceQrLeft"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""InvoiceQrRight"" text NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""InvoiceIssuedAt"" timestamp with time zone NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""InvoiceError"" text NULL;");
                 }
                 else
                 {
-                    try
+                    var sqliteCols = new[]
                     {
-                        context.Database.ExecuteSqlRaw(@"ALTER TABLE ""MenuItems"" ADD COLUMN ""StockQuantity"" INTEGER NULL;");
+                        @"ALTER TABLE ""MenuItems"" ADD COLUMN ""StockQuantity"" INTEGER NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""CarrierId"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""BuyerTaxId"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""BuyerTitle"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""InvoiceStatus"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""InvoiceNumber"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""InvoiceRandomNumber"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""InvoiceBarcode"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""InvoiceQrLeft"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""InvoiceQrRight"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""InvoiceIssuedAt"" TEXT NULL;",
+                        @"ALTER TABLE ""Orders"" ADD COLUMN ""InvoiceError"" TEXT NULL;"
+                    };
+                    foreach (var sql in sqliteCols)
+                    {
+                        try { context.Database.ExecuteSqlRaw(sql); } catch { }
                     }
-                    catch { }
                 }
             }
             catch (Exception ex)

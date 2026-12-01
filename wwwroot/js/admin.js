@@ -601,6 +601,7 @@ function renderSingleKdsCard(order) {
 
             <div style="padding: 4px 16px 8px;">
                 ${paymentBadgeHtml}
+                <div>${renderInvoiceBadge(order)}</div>
             </div>
 
             <div class="kds-items-list">
@@ -634,11 +635,13 @@ function renderSingleKdsCard(order) {
         `;
     }
 
+    const showCollectInvBtn = order.orderStatus !== "Cancelled" && order.invoiceStatus !== "Issued";
     cardHtml += `
             <div class="kds-card-footer">
                 <div class="kds-total-text">NT$ ${order.totalAmount}</div>
                 <div class="kds-btn-group">
-                    <button class="btn-kds-action print" title="列印小票" onclick="openReceiptModal(${order.id})">🖨️</button>
+                    <button class="btn-kds-action print" title="列印小票/發票" onclick="openReceiptModal(${order.id})">🖨️</button>
+                    ${showCollectInvBtn ? `<button class="btn-kds-action" style="background:#059669; color:#fff;" title="現場收款並開立電子發票（支援鏡頭掃載具）" onclick="openCollectInvoiceModal(${order.id})">💵 收款開發票</button>` : ''}
                     ${renderKdsActionButtons(order)}
                 </div>
             </div>
@@ -874,8 +877,23 @@ async function updateOrderStatus(orderId, nextStatus) {
         });
 
         if (res.ok) {
+            const data = await res.json().catch(() => ({}));
             if (nextStatus === "Ready") {
                 showAdminToast("🔔 訂單狀態已更新為【可取餐】，已連動發送 LINE 官方取餐通知！");
+            } else if (nextStatus === "Preparing") {
+                if (data.printMode === "detail_only" && data.invoice?.success) {
+                    showAdminToast(`✅ 已接單！發票 ${formatInvNum(data.invoice.invoiceNumber)} 已存載具，僅列印銷貨明細`);
+                    await openReceiptModal(orderId, "detail_only", true);
+                } else if (data.printMode === "invoice_and_detail" && data.invoice?.success) {
+                    showAdminToast(`✅ 已接單！已開立發票 ${formatInvNum(data.invoice.invoiceNumber)}，列印發票＋銷貨明細`);
+                    await openReceiptModal(orderId, "invoice_and_detail", true);
+                } else if (data.invoice && !data.invoice.success) {
+                    showAdminToast(`⚠️ 已接單，但光貿開票失敗：${data.invoice.message}`);
+                    await openReceiptModal(orderId, "detail_only", false);
+                } else {
+                    showAdminToast("🍳 已接單製作！為您開啟廚房出餐明細");
+                    await openReceiptModal(orderId, "detail_only", true);
+                }
             } else {
                 showAdminToast(`訂單狀態已更新為：${getStatusName(nextStatus)}`);
             }
@@ -922,16 +940,66 @@ function getStatusName(st) {
     return st;
 }
 
-// 4. Thermal Receipt Print Modal
-async function openReceiptModal(orderId) {
+function renderInvoiceBadge(order) {
+    if (order.invoiceStatus === "Issued" && order.invoiceNumber) {
+        const fmtInv = formatInvNum(order.invoiceNumber);
+        const carrierDesc = order.carrierId
+            ? `已存載具 ${order.carrierId}`
+            : (order.buyerTaxId ? `統編 ${order.buyerTaxId}` : "紙本證明聯");
+        return `<span style="display:inline-block; background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:800; margin-top:4px;">✅ 已開發票 ${fmtInv} (${carrierDesc})</span>`;
+    }
+    if (order.invoiceStatus === "Voided" && order.invoiceNumber) {
+        return `<span style="display:inline-block; background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:700; margin-top:4px;">⛔ 發票已作廢 (${formatInvNum(order.invoiceNumber)})</span>`;
+    }
+    if (order.invoiceStatus === "Failed") {
+        return `<span style="display:inline-block; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:700; margin-top:4px;">⚠️ 開票失敗：${order.invoiceError || "請檢查光貿設定"}</span>`;
+    }
+    if (order.buyerTaxId) {
+        return `<span style="display:inline-block; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:700; margin-top:4px;">🏢 公司統編 ${order.buyerTaxId}（開立印紙本）</span>`;
+    }
+    if (order.carrierId) {
+        return `<span style="display:inline-block; background:#ecfeff; color:#0e7490; border:1px solid #a5f3fc; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:700; margin-top:4px;">📱 載具 ${order.carrierId}（開立僅出明細）</span>`;
+    }
+    return `<span style="display:inline-block; background:#fffbeb; color:#92400e; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:700; margin-top:4px;">🧾 紙本發票（無載具）</span>`;
+}
+
+// 4. Thermal Receipt & Taiwan MOF E-Invoice Print Modal
+let currentReceiptMeta = { orderId: null, invoiceNumber: null };
+
+function formatInvNum(inv) {
+    if (!inv) return "";
+    const s = String(inv).replace("-", "").trim();
+    return s.length === 10 ? `${s.slice(0, 2)}-${s.slice(2)}` : s;
+}
+
+function getTaiwanRocPeriod(dateObj) {
+    const d = dateObj instanceof Date && !isNaN(dateObj) ? dateObj : new Date();
+    const rocYear = d.getFullYear() - 1911;
+    const m = d.getMonth() + 1;
+    const startM = m % 2 === 0 ? m - 1 : m;
+    const endM = startM + 1;
+    return `${rocYear}年${String(startM).padStart(2, "0")}-${String(endM).padStart(2, "0")}月`;
+}
+
+function formatDateTimeYmdHms(dateObj) {
+    const d = dateObj instanceof Date && !isNaN(dateObj) ? dateObj : new Date();
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+async function openReceiptModal(orderId, forcedPrintMode = null, autoPrint = false) {
     try {
         const res = await fetch(`/api/admin/orders/${orderId}/receipt`);
         if (!res.ok) throw new Error("Failed to load receipt");
         const data = await res.json();
-        renderReceiptView(data);
+        await renderReceiptView(data, forcedPrintMode);
         document.getElementById("receiptModalBackdrop").classList.add("show");
+        if (autoPrint) {
+            setTimeout(() => { window.print(); }, 350);
+        }
     } catch (e) {
-        showAdminToast("載入收據失敗");
+        console.error(e);
+        showAdminToast("載入出單與發票預覽失敗");
     }
 }
 
@@ -939,70 +1007,478 @@ function closeReceiptModal() {
     document.getElementById("receiptModalBackdrop").classList.remove("show");
 }
 
-function renderReceiptView(data) {
+async function renderReceiptView(data, forcedPrintMode = null) {
     const o = data.order;
     const container = document.getElementById("thermalReceiptContent");
+    const banner = document.getElementById("receiptModeBanner");
+    const voidBtn = document.getElementById("btnVoidCurrentInvoice");
     if (!container) return;
+
+    const isIssued = o.invoiceStatus === "Issued" && !!o.invoiceNumber;
+    const hasCarrierOnly = !!o.carrierId && !o.buyerTaxId;
+
+    // 決定是否印出上半部「財政部電子發票證明聯」
+    // 情境 1：有載具且無統編 -> 只出銷貨明細！
+    // 情境 2：無載具或有統編 -> 出電子發票證明聯 + 銷貨明細！
+    const showInvoiceProof = isIssued && (
+        forcedPrintMode === "invoice_and_detail"
+            ? true
+            : (forcedPrintMode === "detail_only" ? false : !hasCarrierOnly)
+    );
+
+    currentReceiptMeta = {
+        orderId: o.id,
+        invoiceNumber: isIssued ? o.invoiceNumber : null
+    };
+
+    if (voidBtn) {
+        voidBtn.style.display = isIssued ? "inline-flex" : "none";
+    }
+
+    if (banner) {
+        banner.style.display = "block";
+        if (showInvoiceProof) {
+            banner.style.background = "#dcfce7";
+            banner.style.color = "#166534";
+            banner.textContent = `🧾 列印模式：電子發票證明聯 (${formatInvNum(o.invoiceNumber)}) ＋ 銷貨明細單`;
+        } else if (isIssued && hasCarrierOnly) {
+            banner.style.background = "#ecfeff";
+            banner.style.color = "#0e7490";
+            banner.textContent = `📱 列印模式：僅出「銷貨明細單」（發票 ${formatInvNum(o.invoiceNumber)} 已存載具 ${o.carrierId}）`;
+        } else {
+            banner.style.background = "#fef3c7";
+            banner.style.color = "#92400e";
+            banner.textContent = `🍳 列印模式：廚房出餐明細（尚未開立電子發票）`;
+        }
+    }
+
+    let proofHtml = "";
+    if (showInvoiceProof) {
+        const issuedDate = o.invoiceIssuedAt ? new Date(o.invoiceIssuedAt) : new Date();
+        proofHtml = `
+            <div class="mof-invoice-proof">
+                <div class="mof-seller-name">${data.sellerName || "微倫米有限公司"}</div>
+                <div class="mof-title">電子發票證明聯</div>
+                <div class="mof-period">${getTaiwanRocPeriod(issuedDate)}</div>
+                <div class="mof-inv-number">${formatInvNum(o.invoiceNumber)}</div>
+                <div class="mof-meta-grid">
+                    <div>${formatDateTimeYmdHms(issuedDate)}</div>
+                    <div class="mof-meta-row">
+                        <span>隨機碼 ${o.invoiceRandomNumber || "----"}</span>
+                        <span>總計 ${Math.round(o.totalAmount)}</span>
+                    </div>
+                    <div class="mof-meta-row">
+                        <span>賣方 ${data.sellerTaxId || "62053728"}</span>
+                        ${o.buyerTaxId ? `<span>買方 ${o.buyerTaxId}</span>` : ""}
+                    </div>
+                </div>
+                <div class="mof-barcode-wrap">
+                    <svg id="mofBarcodeSvg"></svg>
+                </div>
+                <div class="mof-qr-row">
+                    <canvas id="mofQrLeft"></canvas>
+                    <canvas id="mofQrRight"></canvas>
+                </div>
+            </div>
+        `;
+    }
 
     let itemsHtml = "";
     (o.items || []).forEach(item => {
         itemsHtml += `
-            <div class="receipt-row">
+            <div class="receipt-row" style="font-weight:700;">
                 <span>${item.menuItemName} x${item.quantity}</span>
                 <span>$${item.subTotal}</span>
             </div>
-            ${item.selectedOptionsSummary ? `<div style="font-size:11px; color:#444; padding-left:8px;">${item.selectedOptionsSummary}</div>` : ''}
-            ${item.itemNote ? `<div style="font-size:11px; color:#444; padding-left:8px;">(備註: ${item.itemNote})</div>` : ''}
+            ${item.selectedOptionsSummary ? `<div style="font-size:11px; color:#222; padding-left:6px;">↳ ${item.selectedOptionsSummary}</div>` : ''}
+            ${item.itemNote ? `<div style="font-size:11px; color:#000; font-weight:700; padding-left:6px;">(備註: ${item.itemNote})</div>` : ''}
         `;
     });
 
-    let payStr = "🔴 現場收款 (現金/到店掃碼)";
-    if (o.paymentMethod === "LinePay") payStr = "🟡 線上先 LINE Pay (取餐需核對截圖)";
-    if (o.paymentMethod === "BankTransfer") payStr = `🏦 銀行轉帳 (待核帳 · 末5碼: ${o.transferLast5 || '未填'})`;
+    let payStr = "現場收款 (現金)";
+    if (o.paymentMethod === "LinePay") payStr = "LINE Pay";
+    if (o.paymentMethod === "BankTransfer") payStr = `銀行轉帳(末5碼:${o.transferLast5 || '-'})`;
+
+    let invNoteHtml = "";
+    if (isIssued) {
+        invNoteHtml = hasCarrierOnly
+            ? `<div style="margin-top:6px; padding:4px; border:1px solid #000; font-size:11px; font-weight:800; text-align:center;">✅ 電子發票已存載具 ${o.carrierId}<br>發票號碼：${formatInvNum(o.invoiceNumber)}</div>`
+            : `<div style="margin-top:4px; font-size:11px;">發票號碼：${formatInvNum(o.invoiceNumber)}${o.buyerTaxId ? ` / 統編：${o.buyerTaxId}` : ''}</div>`;
+    }
 
     container.innerHTML = `
-        <div class="receipt-header">
-            <div class="receipt-store-title">${data.storeName || 'GOLDEN CORN'}</div>
-            <div style="font-size:11px; margin-top:2px;">${data.brandSub || 'Texas Smoked BBQ & Soul Food'}</div>
-            <div style="font-size:11px; margin-top:4px;">${data.address || ''}</div>
-            <div style="font-size:11px;">電話: ${data.phone || ''}</div>
+        ${proofHtml}
+        <div class="mof-detail-section">
+            <div class="receipt-header">
+                <div class="receipt-store-title" style="font-size:15px;">${data.storeName || 'GOLDEN CORN'} 銷貨明細</div>
+                <div style="font-size:11px;">賣方統編: ${data.sellerTaxId || '62053728'} · 電話: ${data.phone || '0910-237-105'}</div>
+                <div class="receipt-divider"></div>
+                <div style="font-size:15px; font-weight:900;">【 ${o.diningType === 'DineIn' ? `內用 桌號 ${o.tableNumber || ''}` : '外帶自取'} 】</div>
+                <div style="font-size:12px; font-weight:800; margin-top:2px;">單號: ${o.orderNumber}</div>
+            </div>
+
+            <div style="font-size:11.5px; margin-bottom:6px; line-height:1.45;">
+                <div>時間: ${getOrderRealCreatedAt(o).toLocaleString('zh-TW', { hour12: false })}</div>
+                <div>顧客: <strong>${o.customerName}</strong> (${o.customerPhone})</div>
+                <div>取餐: <strong>${o.pickupTime}</strong></div>
+                <div>付款: <strong>${o.paymentStatus === 'Paid' ? '已付款' : '未付款'}</strong> (${payStr})</div>
+                ${o.customerNote ? `<div style="font-weight:900; border:1px dashed #000; padding:2px 4px; margin-top:3px;">備註: ${o.customerNote}</div>` : ''}
+            </div>
+
             <div class="receipt-divider"></div>
-            <div style="font-size:16px; font-weight:900;">【 ${o.diningType === 'DineIn' ? `內用 桌號 ${o.tableNumber || ''}` : '外帶自取'} 】</div>
-            <div style="font-size:12px; margin-top:2px;">單號: ${o.orderNumber}</div>
-        </div>
+            <div style="margin-bottom:6px; font-size:12px;">
+                ${itemsHtml}
+            </div>
+            <div class="receipt-divider"></div>
 
-        <div style="font-size:12px; margin-bottom:8px;">
-            <div>時間: ${getOrderRealCreatedAt(o).toLocaleString('zh-TW', { hour12: false })}</div>
-            <div>顧客: ${o.customerName} (${o.customerPhone})</div>
-            <div>預計取餐: <strong>${o.pickupTime}</strong></div>
-            <div>付款狀態: <strong>${o.paymentStatus === 'Paid' ? '✅ 已付款' : '🔴 未付款'}</strong> (${payStr})</div>
-            ${o.customerNote ? `<div style="color:#000; font-weight:bold;">備註: ${o.customerNote}</div>` : ''}
-        </div>
+            <div class="receipt-row bold" style="font-size:14px;">
+                <span>總計 (含稅)</span>
+                <span>NT$ ${Math.round(o.totalAmount)}</span>
+            </div>
+            ${invNoteHtml}
 
-        <div class="receipt-divider"></div>
-        <div style="margin-bottom:8px;">
-            ${itemsHtml}
-        </div>
-        <div class="receipt-divider"></div>
-
-        <div class="receipt-row bold">
-            <span>應付總計 (TOTAL)</span>
-            <span>NT$ ${o.totalAmount}</span>
-        </div>
-        <div class="receipt-row" style="font-size:12px;">
-            <span>付款方式</span>
-            <span>${payStr}</span>
-        </div>
-
-        <div class="receipt-footer">
-            <div>=== 感謝您的光臨，請憑單取餐 ===</div>
-            <div style="margin-top:4px; font-size:10px;">Golden Corn Texas BBQ · 現點現做</div>
+            <div class="receipt-footer">
+                <div style="font-weight:700; margin-bottom:4px;">掃碼線上預約點餐 · 免現場久候</div>
+                <canvas id="detailStoreQr" style="margin:2px auto; display:block;"></canvas>
+                <div style="margin-top:3px; font-size:10px;">Golden Corn 慢靈魂製造所 · 現點現做</div>
+            </div>
         </div>
     `;
+
+    await renderReceiptBarcodesAndQrs(showInvoiceProof ? {
+        barcode: o.invoiceBarcode,
+        qrLeft: o.invoiceQrLeft,
+        qrRight: o.invoiceQrRight
+    } : null);
+}
+
+async function renderReceiptBarcodesAndQrs(invCodes) {
+    if (invCodes && invCodes.barcode && typeof JsBarcode !== "undefined") {
+        try {
+            JsBarcode("#mofBarcodeSvg", invCodes.barcode, {
+                format: "CODE39",
+                width: 1.15,
+                height: 36,
+                displayValue: false,
+                margin: 0
+            });
+        } catch (err) {
+            console.error("JsBarcode error:", err);
+        }
+    }
+
+    if (typeof QRCode !== "undefined") {
+        if (invCodes && invCodes.qrLeft) {
+            const leftCanvas = document.getElementById("mofQrLeft");
+            if (leftCanvas) {
+                try { await QRCode.toCanvas(leftCanvas, invCodes.qrLeft, { width: 84, margin: 0, errorCorrectionLevel: "L" }); } catch (e) {}
+            }
+        }
+        if (invCodes && invCodes.qrRight) {
+            const rightCanvas = document.getElementById("mofQrRight");
+            if (rightCanvas) {
+                try { await QRCode.toCanvas(rightCanvas, invCodes.qrRight, { width: 84, margin: 0, errorCorrectionLevel: "L" }); } catch (e) {}
+            }
+        }
+        const storeQr = document.getElementById("detailStoreQr");
+        if (storeQr) {
+            try { await QRCode.toCanvas(storeQr, window.location.origin + "/menu.html", { width: 78, margin: 0, errorCorrectionLevel: "M" }); } catch (e) {}
+        }
+    }
 }
 
 function printCurrentReceipt() {
     window.print();
+}
+
+async function voidCurrentReceiptInvoice() {
+    if (!currentReceiptMeta.invoiceNumber) return;
+    const invDisplay = formatInvNum(currentReceiptMeta.invoiceNumber);
+    if (!confirm(`確定要向光貿作廢電子發票 ${invDisplay} 嗎？作廢後無法復原！`)) return;
+
+    try {
+        const res = await fetch("/api/admin/invoice/void", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                orderId: currentReceiptMeta.orderId,
+                invoiceNumber: currentReceiptMeta.invoiceNumber,
+                reason: "門市操作作廢"
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            showAdminToast(`✅ ${data.message}`);
+            closeReceiptModal();
+            loadKdsOrders();
+        } else {
+            showAdminToast(`❌ 作廢失敗：${data.message || "請稍後再試"}`);
+        }
+    } catch (e) {
+        showAdminToast("❌ 連線失敗，無法作廢發票");
+    }
+}
+
+// 4.1 情境 3：現場收款並開立發票（含瀏覽器鏡頭掃描客人手機載具，免掃描槍！）
+let activeHtml5Scanner = null;
+let activeScannerRegionId = null;
+
+async function stopCarrierCameraScanner() {
+    if (activeHtml5Scanner) {
+        try {
+            await activeHtml5Scanner.stop();
+            activeHtml5Scanner.clear();
+        } catch (e) {}
+        activeHtml5Scanner = null;
+    }
+    if (activeScannerRegionId) {
+        const el = document.getElementById(activeScannerRegionId);
+        if (el) el.style.display = "none";
+        activeScannerRegionId = null;
+    }
+}
+
+async function toggleCarrierCameraScanner(targetInputId, regionId) {
+    if (activeHtml5Scanner && activeScannerRegionId === regionId) {
+        await stopCarrierCameraScanner();
+        return;
+    }
+    await stopCarrierCameraScanner();
+
+    if (typeof Html5Qrcode === "undefined") {
+        showAdminToast("❌ 鏡頭掃描套件尚未載入，請直接手動輸入 / 開頭 8 碼載具");
+        return;
+    }
+
+    const regionEl = document.getElementById(regionId);
+    if (!regionEl) return;
+    regionEl.style.display = "block";
+    activeScannerRegionId = regionId;
+
+    try {
+        activeHtml5Scanner = new Html5Qrcode(regionId);
+        const formatsToSupport = (typeof Html5QrcodeSupportedFormats !== "undefined")
+            ? [Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.QR_CODE]
+            : undefined;
+
+        await activeHtml5Scanner.start(
+            { facingMode: "environment" },
+            { fps: 12, qrbox: { width: 250, height: 110 }, formatsToSupport },
+            async (decodedText) => {
+                const cleaned = (decodedText || "").trim().toUpperCase();
+                if (/^\/[0-9A-Z.\-+]{7}$/.test(cleaned)) {
+                    const inp = document.getElementById(targetInputId);
+                    if (inp) inp.value = cleaned;
+                    showAdminToast(`✅ 已成功掃描手機載具：${cleaned}`);
+                    await stopCarrierCameraScanner();
+                }
+            },
+            () => {}
+        );
+    } catch (err) {
+        console.error("Camera scanner error:", err);
+        showAdminToast("⚠️ 無法開啟鏡頭（請確認瀏覽器已允許相機權限），可直接手動輸入載具");
+        await stopCarrierCameraScanner();
+    }
+}
+
+function openCollectInvoiceModal(orderId) {
+    const list = (typeof allOrders !== "undefined" && Array.isArray(allOrders) && allOrders.length > 0)
+        ? allOrders
+        : (typeof allKdsOrders !== "undefined" && Array.isArray(allKdsOrders) ? allKdsOrders : []);
+    const order = list.find(o => o.id === orderId);
+    if (!order) return;
+
+    document.getElementById("collectOrderId").value = order.id;
+    document.getElementById("collectPaymentMethod").value = order.paymentMethod || "Cash";
+    document.getElementById("collectCarrierId").value = order.carrierId || "";
+    document.getElementById("collectBuyerTaxId").value = order.buyerTaxId || "";
+    document.getElementById("collectBuyerTitle").value = order.buyerTitle || "";
+
+    const summaryBox = document.getElementById("collectOrderSummaryBox");
+    if (summaryBox) {
+        summaryBox.innerHTML = `
+            <div><strong>單號：</strong>${order.orderNumber} · <strong>顧客：</strong>${order.customerName}</div>
+            <div style="font-size:18px; font-weight:900; color:#065f46; margin-top:4px;">應收總金額：NT$ ${order.totalAmount}</div>
+        `;
+    }
+
+    document.getElementById("collectInvoiceModalBackdrop").classList.add("show");
+}
+
+async function closeCollectInvoiceModal() {
+    await stopCarrierCameraScanner();
+    document.getElementById("collectInvoiceModalBackdrop").classList.remove("show");
+}
+
+async function submitCollectAndInvoice() {
+    const orderId = document.getElementById("collectOrderId").value;
+    const paymentMethod = document.getElementById("collectPaymentMethod").value;
+    const carrierId = (document.getElementById("collectCarrierId").value || "").trim().toUpperCase();
+    const buyerTaxId = (document.getElementById("collectBuyerTaxId").value || "").trim();
+    const buyerTitle = (document.getElementById("collectBuyerTitle").value || "").trim();
+
+    if (buyerTaxId && !/^\d{8}$/.test(buyerTaxId)) {
+        showAdminToast("統一編號須為 8 碼數字");
+        return;
+    }
+    if (!buyerTaxId && carrierId && !/^\/[0-9A-Z.\-+]{7}$/.test(carrierId)) {
+        showAdminToast("手機載具格式錯誤（應為 / 開頭共 8 碼）");
+        return;
+    }
+
+    const btn = document.getElementById("btnConfirmCollectInvoice");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ 開立發票中..."; }
+
+    try {
+        const res = await fetch(`/api/admin/orders/${orderId}/collect-and-invoice`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                paymentMethod,
+                carrierId: carrierId || null,
+                buyerTaxId: buyerTaxId || null,
+                buyerTitle: buyerTitle || null
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            showAdminToast(`❌ ${data.message || "開立發票失敗"}`);
+            return;
+        }
+
+        await closeCollectInvoiceModal();
+        showAdminToast(`✅ 收款完成！${data.message} (${formatInvNum(data.invoice.invoiceNumber)})`);
+        loadKdsOrders();
+        loadAdminStats();
+        await openReceiptModal(orderId, data.printMode, true);
+    } catch (err) {
+        console.error(err);
+        showAdminToast("❌ 連線異常，請重試");
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "✅ 確認收款並開立發票"; }
+    }
+}
+
+// 4.2 情境 4：Uber Eats / 散客手動輸入金額快速開發票
+function openManualInvoiceModal(source = "UberEats") {
+    document.getElementById("manualInvSource").value = source;
+    document.getElementById("manualInvAmount").value = "";
+    document.getElementById("manualInvCarrierId").value = "";
+    document.getElementById("manualInvTaxId").value = "";
+    document.getElementById("manualInvRemark").value = "";
+    onManualSourceChange();
+    document.getElementById("manualInvoiceModalBackdrop").classList.add("show");
+    setTimeout(() => document.getElementById("manualInvAmount")?.focus(), 100);
+}
+
+function onManualSourceChange() {
+    const src = document.getElementById("manualInvSource")?.value;
+    const itemInp = document.getElementById("manualInvItemName");
+    if (itemInp) {
+        itemInp.value = src === "WalkIn" ? "Golden Corn 現場餐點" : "Uber Eats 美式煙燻餐點";
+    }
+}
+
+async function closeManualInvoiceModal() {
+    await stopCarrierCameraScanner();
+    document.getElementById("manualInvoiceModalBackdrop").classList.remove("show");
+}
+
+async function submitManualInvoice() {
+    const source = document.getElementById("manualInvSource").value;
+    const amount = Number(document.getElementById("manualInvAmount").value);
+    const itemName = (document.getElementById("manualInvItemName").value || "").trim();
+    const carrierId = (document.getElementById("manualInvCarrierId").value || "").trim().toUpperCase();
+    const buyerTaxId = (document.getElementById("manualInvTaxId").value || "").trim();
+    const remark = (document.getElementById("manualInvRemark").value || "").trim();
+
+    if (!amount || amount <= 0) {
+        showAdminToast("請輸入正確的發票金額（大於 0）");
+        document.getElementById("manualInvAmount")?.focus();
+        return;
+    }
+    if (buyerTaxId && !/^\d{8}$/.test(buyerTaxId)) {
+        showAdminToast("統一編號須為 8 碼數字");
+        return;
+    }
+    if (!buyerTaxId && carrierId && !/^\/[0-9A-Z.\-+]{7}$/.test(carrierId)) {
+        showAdminToast("手機載具格式錯誤（應為 / 開頭共 8 碼）");
+        return;
+    }
+
+    const btn = document.getElementById("btnSubmitManualInv");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ 開立中..."; }
+
+    try {
+        const res = await fetch("/api/admin/invoice/manual", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                source,
+                amount,
+                itemName,
+                carrierId: carrierId || null,
+                buyerTaxId: buyerTaxId || null,
+                remark: remark || null
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            showAdminToast(`❌ ${data.message || "開立失敗"}`);
+            return;
+        }
+
+        await closeManualInvoiceModal();
+        showAdminToast(`✅ ${data.message}：${formatInvNum(data.invoice.invoiceNumber)}`);
+
+        // 直接用同一個 58mm 列印視窗印出 Uber Eats 電子發票證明聯 + 銷貨明細
+        const fakeReceiptData = {
+            storeName: data.storeName,
+            phone: data.phone,
+            address: data.address,
+            sellerName: data.invoice.sellerName,
+            sellerTaxId: data.invoice.sellerTaxId,
+            order: {
+                id: null,
+                orderNumber: source === "UberEats" ? `UE-${new Date().toTimeString().slice(0,8).replace(/:/g,'')}` : "現場散客",
+                diningType: "Takeout",
+                customerName: source === "UberEats" ? "Uber Eats 顧客" : "現場顧客",
+                customerPhone: "-",
+                pickupTime: "外送 / 現場",
+                paymentMethod: source === "UberEats" ? "UberEats" : "Cash",
+                paymentStatus: "Paid",
+                customerNote: data.remark,
+                totalAmount: data.invoice.totalAmount,
+                carrierId: data.invoice.carrierId,
+                buyerTaxId: data.invoice.buyerTaxId,
+                invoiceStatus: "Issued",
+                invoiceNumber: data.invoice.invoiceNumber,
+                invoiceRandomNumber: data.invoice.randomNumber,
+                invoiceBarcode: data.invoice.barcode,
+                invoiceQrLeft: data.invoice.qrCodeLeft,
+                invoiceQrRight: data.invoice.qrCodeRight,
+                invoiceIssuedAt: data.invoice.issuedAt,
+                createdAt: new Date().toISOString(),
+                items: [{
+                    menuItemName: data.itemName,
+                    quantity: 1,
+                    subTotal: data.invoice.totalAmount,
+                    selectedOptionsSummary: "",
+                    itemNote: ""
+                }]
+            }
+        };
+
+        await renderReceiptView(fakeReceiptData, data.printMode);
+        document.getElementById("receiptModalBackdrop").classList.add("show");
+        setTimeout(() => { window.print(); }, 350);
+    } catch (err) {
+        console.error(err);
+        showAdminToast("❌ 連線失敗，請檢查網路");
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "🧾 開立並印出發票"; }
+    }
 }
 
 // 5. Menu & Inventory Management & Category Management
@@ -1713,9 +2189,57 @@ async function loadAdminSettings() {
         if (document.getElementById("settingPopupNoticeContent")) document.getElementById("settingPopupNoticeContent").value = settings.PopupNoticeContent || "";
         if (document.getElementById("settingSlotAmountLimit")) document.getElementById("settingSlotAmountLimit").value = settings.SlotAmountLimit || "2000";
         if (document.getElementById("settingBusyEstimatedMinutes")) document.getElementById("settingBusyEstimatedMinutes").value = settings.BusyEstimatedMinutes || "45";
+
+        // 光貿電子發票設定
+        if (document.getElementById("settingAmegoEnabled")) document.getElementById("settingAmegoEnabled").value = settings.AmegoEnabled || "false";
+        if (document.getElementById("settingAmegoSandboxMode")) document.getElementById("settingAmegoSandboxMode").value = settings.AmegoSandboxMode !== undefined ? settings.AmegoSandboxMode : "true";
+        if (document.getElementById("settingAmegoSellerTaxId")) document.getElementById("settingAmegoSellerTaxId").value = settings.AmegoSellerTaxId || "62053728";
+        if (document.getElementById("settingAmegoSellerName")) document.getElementById("settingAmegoSellerName").value = settings.AmegoSellerName || "微倫米有限公司";
+        const keyBadge = document.getElementById("amegoAppKeyStatusBadge");
+        if (keyBadge) {
+            if (settings.AmegoAppKeyConfigured === "true") {
+                keyBadge.textContent = "✅ App Key 已安全儲存";
+                keyBadge.style.background = "#dcfce7";
+                keyBadge.style.color = "#166534";
+                keyBadge.style.borderColor = "#86efac";
+            } else {
+                keyBadge.textContent = "⚠️ 尚未設定正式 App Key";
+                keyBadge.style.background = "#fef3c7";
+                keyBadge.style.color = "#92400e";
+                keyBadge.style.borderColor = "#fde68a";
+            }
+        }
         updateBusyModeButton(settings.IsBusyMode === "true");
     } catch (e) {
         console.error("Settings load failed:", e);
+    }
+}
+
+async function saveAmegoSettings() {
+    const payload = {
+        AmegoEnabled: document.getElementById("settingAmegoEnabled")?.value || "false",
+        AmegoSandboxMode: document.getElementById("settingAmegoSandboxMode")?.value || "true",
+        AmegoSellerTaxId: (document.getElementById("settingAmegoSellerTaxId")?.value || "62053728").trim(),
+        AmegoSellerName: (document.getElementById("settingAmegoSellerName")?.value || "微倫米有限公司").trim(),
+        AmegoAppKey: (document.getElementById("settingAmegoAppKey")?.value || "").trim()
+    };
+
+    try {
+        const res = await fetch("/api/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            const inp = document.getElementById("settingAmegoAppKey");
+            if (inp) inp.value = "";
+            showAdminToast("🧾 光貿電子發票設定已安全儲存！");
+            loadAdminSettings();
+        } else {
+            showAdminToast("❌ 儲存光貿設定失敗");
+        }
+    } catch (e) {
+        showAdminToast("❌ 連線異常");
     }
 }
 

@@ -27,6 +27,14 @@ namespace GoldenCornOrder.Controllers
             var isLiveOpen = manualOpen && TaiwanTimeHelper.IsLiveBusinessHours;
             dict["IsLiveOpen"] = isLiveOpen ? "true" : "false";
             dict["CurrentTaiwanTime"] = TaiwanTimeHelper.Now.ToString("yyyy-MM-dd HH:mm");
+
+            // 保護敏感金鑰，不將光貿 AppKey 明碼傳給公開前台
+            var hasEnvKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AMEGO_APP_KEY"));
+            var hasDbKey = dict.TryGetValue("AmegoAppKey", out var dbKey) && !string.IsNullOrWhiteSpace(dbKey);
+            dict["AmegoAppKeyConfigured"] = (hasEnvKey || hasDbKey) ? "true" : "false";
+            dict.Remove("AmegoAppKey");
+            dict.Remove("LineChannelAccessToken");
+
             return Ok(dict);
         }
 
@@ -41,8 +49,8 @@ namespace GoldenCornOrder.Controllers
 
             foreach (var kvp in updates)
             {
-                // 保護 LINE 金鑰與管理員 ID：若傳入為空白則保留原值，絕不被空字串清空
-                if ((kvp.Key == "LineChannelAccessToken" || kvp.Key == "LineAdminUserId") && string.IsNullOrWhiteSpace(kvp.Value))
+                // 保護 LINE 金鑰、管理員 ID 與光貿 AppKey：若傳入為空白則保留原值，絕不被空字串清空
+                if ((kvp.Key == "LineChannelAccessToken" || kvp.Key == "LineAdminUserId" || kvp.Key == "AmegoAppKey") && string.IsNullOrWhiteSpace(kvp.Value))
                 {
                     continue;
                 }

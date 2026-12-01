@@ -138,6 +138,25 @@ namespace GoldenCornOrder.Controllers
             var orderSeq = (todayOrdersCount + 1).ToString("D3");
             var orderNumber = $"GC-{today:yyyyMMdd}-{orderSeq}";
 
+            var normalizedCarrier = AmegoInvoiceService.NormalizeCarrierId(dto.CarrierId);
+            var normalizedTaxId = AmegoInvoiceService.NormalizeTaxId(dto.BuyerTaxId);
+            var normalizedTitle = dto.BuyerTitle?.Trim();
+
+            if (!string.IsNullOrWhiteSpace(normalizedTaxId) && !AmegoInvoiceService.IsValidTaxId(normalizedTaxId))
+            {
+                return BadRequest(new { message = "公司統一編號格式錯誤，請輸入 8 碼數字" });
+            }
+
+            if (string.IsNullOrWhiteSpace(normalizedTaxId) && !string.IsNullOrWhiteSpace(normalizedCarrier) && !AmegoInvoiceService.IsValidMobileCarrier(normalizedCarrier))
+            {
+                return BadRequest(new { message = "手機條碼載具格式錯誤，應為 / 開頭共 8 碼（例如 /ABC+123）" });
+            }
+
+            if (!string.IsNullOrWhiteSpace(normalizedTaxId))
+            {
+                normalizedCarrier = null; // 打統編不使用手機條碼載具
+            }
+
             var order = new Order
             {
                 OrderNumber = orderNumber,
@@ -150,6 +169,10 @@ namespace GoldenCornOrder.Controllers
                 PaymentMethod = dto.PaymentMethod,
                 PaymentStatus = dto.PaymentMethod == "Cash" ? "Unpaid" : "Paid",
                 TransferLast5 = dto.TransferLast5?.Trim(),
+                CarrierId = normalizedCarrier,
+                BuyerTaxId = normalizedTaxId,
+                BuyerTitle = normalizedTitle,
+                InvoiceStatus = "None",
                 OrderStatus = "Pending",
                 CreatedAt = DateTime.UtcNow
             };
@@ -270,6 +293,8 @@ namespace GoldenCornOrder.Controllers
                 PaymentMethod = order.PaymentMethod,
                 PaymentStatus = order.PaymentStatus,
                 TransferLast5 = order.TransferLast5,
+                CarrierId = order.CarrierId,
+                BuyerTaxId = order.BuyerTaxId,
                 CreatedAt = order.CreatedAt
             };
 
@@ -304,6 +329,16 @@ namespace GoldenCornOrder.Controllers
                 PaymentMethod = order.PaymentMethod,
                 PaymentStatus = order.PaymentStatus,
                 TransferLast5 = order.TransferLast5,
+                CarrierId = order.CarrierId,
+                BuyerTaxId = order.BuyerTaxId,
+                BuyerTitle = order.BuyerTitle,
+                InvoiceStatus = order.InvoiceStatus,
+                InvoiceNumber = order.InvoiceNumber,
+                InvoiceRandomNumber = order.InvoiceRandomNumber,
+                InvoiceBarcode = order.InvoiceBarcode,
+                InvoiceQrLeft = order.InvoiceQrLeft,
+                InvoiceQrRight = order.InvoiceQrRight,
+                InvoiceIssuedAt = order.InvoiceIssuedAt,
                 TotalAmount = order.TotalAmount,
                 OrderStatus = order.OrderStatus,
                 CreatedAt = order.CreatedAt,
@@ -357,6 +392,10 @@ namespace GoldenCornOrder.Controllers
                     o.PaymentMethod,
                     o.PaymentStatus,
                     o.TransferLast5,
+                    o.CarrierId,
+                    o.BuyerTaxId,
+                    o.InvoiceStatus,
+                    o.InvoiceNumber,
                     o.CreatedAt
                 })
                 .ToListAsync();

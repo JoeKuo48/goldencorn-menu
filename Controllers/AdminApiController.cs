@@ -13,11 +13,16 @@ namespace GoldenCornOrder.Controllers
     {
         private readonly AppDbContext _context;
         private readonly LineNotificationService _lineService;
+        private readonly AmegoInvoiceService _amegoService;
 
-        public AdminApiController(AppDbContext context, LineNotificationService lineService)
+        public AdminApiController(
+            AppDbContext context,
+            LineNotificationService lineService,
+            AmegoInvoiceService amegoService)
         {
             _context = context;
             _lineService = lineService;
+            _amegoService = amegoService;
         }
 
         public class PinRequestDto
@@ -90,7 +95,10 @@ namespace GoldenCornOrder.Controllers
         [HttpPut("orders/{id}/status")]
         public async Task<IActionResult> UpdateOrderStatus(int id, [FromBody] UpdateOrderStatusDto dto)
         {
-            var order = await _context.Orders.FindAsync(id);
+            var order = await _context.Orders
+                .Include(o => o.Items)
+                    .ThenInclude(i => i.Options)
+                .FirstOrDefaultAsync(o => o.Id == id);
             if (order == null)
             {
                 return NotFound(new { message = "找不到該訂單" });
@@ -113,22 +121,15 @@ namespace GoldenCornOrder.Controllers
             // If order cancelled, restore stock for items that have StockQuantity managed!
             if (dto.Status == "Cancelled" && oldStatus != "Cancelled")
             {
-                var orderWithItems = await _context.Orders
-                    .Include(o => o.Items)
-                    .FirstOrDefaultAsync(o => o.Id == id);
-
-                if (orderWithItems != null)
+                foreach (var orderItem in order.Items)
                 {
-                    foreach (var orderItem in orderWithItems.Items)
+                    var menuItem = await _context.MenuItems.FindAsync(orderItem.MenuItemId);
+                    if (menuItem != null && menuItem.StockQuantity.HasValue)
                     {
-                        var menuItem = await _context.MenuItems.FindAsync(orderItem.MenuItemId);
-                        if (menuItem != null && menuItem.StockQuantity.HasValue)
+                        menuItem.StockQuantity += orderItem.Quantity;
+                        if (menuItem.StockQuantity > 0 && !menuItem.IsAvailable)
                         {
-                            menuItem.StockQuantity += orderItem.Quantity;
-                            if (menuItem.StockQuantity > 0 && !menuItem.IsAvailable)
-                            {
-                                menuItem.IsAvailable = true; // Auto re-open when stock restored!
-                            }
+                            menuItem.IsAvailable = true; // Auto re-open when stock restored!
                         }
                     }
                 }
@@ -136,29 +137,69 @@ namespace GoldenCornOrder.Controllers
 
             await _context.SaveChangesAsync();
 
-            // 連動 LINE 官方推播通知：當訂單狀態變更為 Ready (通知取餐/可取餐)
-            if (dto.Status == "Ready" && oldStatus != "Ready")
+            // 情境 1 & 2：按「接單製作 (Preparing)」時，若為線上已付款訂單，自動呼叫光貿開立電子發票
+            // - 有載具：printMode = "detail_only"（只出銷貨明細，免印紙本發票）
+            // - 無載具或打統編：printMode = "invoice_and_detail"（出發票證明聯＋銷貨明細）
+            // - 現場現金未付款：printMode = "kitchen_only"（僅出廚房明細，現場收款時再開發票）
+            AmegoIssueResult? invoiceResult = null;
+            string printMode = "none";
+
+            if (dto.Status == "Preparing" && oldStatus != "Preparing")
             {
-                var orderWithItems = await _context.Orders
-                    .Include(o => o.Items)
-                    .FirstOrDefaultAsync(o => o.Id == id);
-                if (orderWithItems != null)
+                if (order.PaymentStatus == "Paid")
                 {
-                    _ = Task.Run(async () =>
+                    var cfg = await _amegoService.GetConfigAsync();
+                    if (cfg.Enabled)
                     {
-                        try
+                        invoiceResult = await _amegoService.IssueOrderInvoiceAsync(order);
+                        if (invoiceResult.Success)
                         {
-                            await _lineService.SendOrderReadyAlertAsync(orderWithItems);
+                            printMode = invoiceResult.ShouldPrintInvoiceProof ? "invoice_and_detail" : "detail_only";
                         }
-                        catch (Exception ex)
+                        else
                         {
-                            Console.WriteLine($"Error sending LINE ready alert: {ex.Message}");
+                            printMode = "kitchen_only";
                         }
-                    });
+                    }
+                    else
+                    {
+                        printMode = "kitchen_only";
+                    }
+                }
+                else
+                {
+                    printMode = "kitchen_only";
                 }
             }
 
-            return Ok(new { success = true, order.Id, order.OrderNumber, order.OrderStatus });
+            // 連動 LINE 官方推播通知：當訂單狀態變更為 Ready (通知取餐/可取餐)
+            if (dto.Status == "Ready" && oldStatus != "Ready")
+            {
+                var orderSnapshot = order;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await _lineService.SendOrderReadyAlertAsync(orderSnapshot);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Error sending LINE ready alert: {ex.Message}");
+                    }
+                });
+            }
+
+            return Ok(new
+            {
+                success = true,
+                order.Id,
+                order.OrderNumber,
+                order.OrderStatus,
+                order.InvoiceStatus,
+                order.InvoiceNumber,
+                printMode,
+                invoice = invoiceResult
+            });
         }
 
         // POST: api/admin/orders/{id}/toggle-payment
@@ -213,6 +254,7 @@ namespace GoldenCornOrder.Controllers
             }
 
             var storeSettings = await _context.StoreSettings.ToDictionaryAsync(s => s.Key, s => s.Value);
+            var amegoCfg = await _amegoService.GetConfigAsync();
 
             return Ok(new
             {
@@ -220,8 +262,118 @@ namespace GoldenCornOrder.Controllers
                 brandSub = storeSettings.GetValueOrDefault("BrandSub", "後勁 Houjing · Texas Smoked BBQ & Soul Food"),
                 phone = storeSettings.GetValueOrDefault("Phone", ""),
                 address = storeSettings.GetValueOrDefault("Address", ""),
+                sellerName = amegoCfg.SellerName,
+                sellerTaxId = amegoCfg.TaxId,
+                isSandbox = amegoCfg.IsSandbox,
+                amegoEnabled = amegoCfg.Enabled,
                 order
             });
+        }
+
+        // POST: api/admin/orders/{id}/collect-and-invoice
+        // 情境 3：客人現場付款（支援手機鏡頭掃描載具 / 手動輸入載具 / 統編 / 紙本發票）
+        [HttpPost("orders/{id}/collect-and-invoice")]
+        public async Task<IActionResult> CollectAndIssueInvoice(int id, [FromBody] CollectAndInvoiceDto? dto)
+        {
+            var order = await _context.Orders
+                .Include(o => o.Items)
+                    .ThenInclude(i => i.Options)
+                .FirstOrDefaultAsync(o => o.Id == id);
+
+            if (order == null)
+            {
+                return NotFound(new { message = "找不到該訂單" });
+            }
+
+            if (!string.IsNullOrWhiteSpace(dto?.PaymentMethod))
+            {
+                order.PaymentMethod = dto.PaymentMethod.Trim();
+            }
+
+            order.PaymentStatus = "Paid";
+            order.UpdatedAt = TaiwanTimeHelper.Now;
+            await _context.SaveChangesAsync();
+
+            var result = await _amegoService.IssueOrderInvoiceAsync(
+                order,
+                dto?.CarrierId,
+                dto?.BuyerTaxId,
+                dto?.BuyerTitle);
+
+            if (!result.Success)
+            {
+                return BadRequest(new
+                {
+                    success = false,
+                    message = result.Message,
+                    orderId = order.Id,
+                    paymentStatus = order.PaymentStatus
+                });
+            }
+
+            var printMode = result.ShouldPrintInvoiceProof ? "invoice_and_detail" : "detail_only";
+            return Ok(new
+            {
+                success = true,
+                message = result.Message,
+                printMode,
+                invoice = result,
+                order
+            });
+        }
+
+        // POST: api/admin/invoice/manual
+        // 情境 4：Uber Eats 或現場散客手動輸入金額快速開立光貿電子發票
+        [HttpPost("invoice/manual")]
+        public async Task<IActionResult> IssueManualInvoice([FromBody] ManualInvoiceDto dto)
+        {
+            if (dto == null || dto.Amount <= 0)
+            {
+                return BadRequest(new { success = false, message = "請輸入正確的發票金額（須大於 0）" });
+            }
+
+            var result = await _amegoService.IssueManualInvoiceAsync(dto);
+            if (!result.Success)
+            {
+                return BadRequest(new { success = false, message = result.Message });
+            }
+
+            var storeSettings = await _context.StoreSettings.ToDictionaryAsync(s => s.Key, s => s.Value);
+            var printMode = result.ShouldPrintInvoiceProof ? "invoice_and_detail" : "detail_only";
+
+            return Ok(new
+            {
+                success = true,
+                message = result.Message,
+                printMode,
+                invoice = result,
+                itemName = string.IsNullOrWhiteSpace(dto.ItemName)
+                    ? (string.Equals(dto.Source, "WalkIn", StringComparison.OrdinalIgnoreCase) ? "Golden Corn 現場餐點" : "Uber Eats 美式煙燻餐點")
+                    : dto.ItemName.Trim(),
+                remark = dto.Remark?.Trim() ?? "",
+                storeName = storeSettings.GetValueOrDefault("StoreName", "Golden Corn 後勁店"),
+                phone = storeSettings.GetValueOrDefault("Phone", ""),
+                address = storeSettings.GetValueOrDefault("Address", "")
+            });
+        }
+
+        // POST: api/admin/invoice/void
+        // 一鍵作廢光貿電子發票 (MIG 4.0 /json/f0501)
+        [HttpPost("invoice/void")]
+        public async Task<IActionResult> VoidInvoice([FromBody] VoidInvoiceDto dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.InvoiceNumber))
+            {
+                return BadRequest(new { success = false, message = "請提供要作廢的發票號碼" });
+            }
+
+            var (success, message) = await _amegoService.VoidInvoiceAsync(dto.InvoiceNumber, dto.OrderId);
+            if (!success)
+            {
+                return BadRequest(new { success = false, message });
+            }
+
+            return Ok(new { success = true, message });
         }
 
         // GET: api/admin/menu

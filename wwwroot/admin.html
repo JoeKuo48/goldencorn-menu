@@ -11,10 +11,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Fraunces:ital,opsz,wght@0,9..144,600..900;1,9..144,600..900&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;900&family=Plus+Jakarta+Sans:wght@500;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/admin.css?v=4.2">
-    <link rel="stylesheet" href="/css/style.css?v=4.2">
+    <link rel="stylesheet" href="/css/admin.css?v=5.0">
+    <link rel="stylesheet" href="/css/style.css?v=5.0">
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-    <script src="/js/admin.js?v=4.2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="/js/admin.js?v=5.0"></script>
 </head>
 <body>
 
@@ -63,6 +65,9 @@
             </button>
             <button id="btnTestAudio" class="nav-link-btn" onclick="testOrderAudio()" style="background:#0284c7; color:#fff; font-weight:800; border:none; padding:7px 12px; border-radius:8px; font-size:13px; cursor:pointer;" title="點擊測試音效與語音播報">
                 🔊 測試鈴聲
+            </button>
+            <button id="btnUberEatsInvoice" class="nav-link-btn" onclick="openManualInvoiceModal('UberEats')" style="background:#059669; color:#fff; font-weight:800; border:none; padding:7px 12px; border-radius:8px; font-size:13px; cursor:pointer;" title="Uber Eats 或現場手動輸入金額快速開立光貿電子發票">
+                🛵 UberEats開發票
             </button>
             <a href="/" target="_blank" class="nav-link-btn" style="border: 1px solid rgba(255,255,255,0.3); font-size: 13px;">
                 <span>📱</span> 開啟前台 ➔
@@ -486,6 +491,65 @@
                         官方 LINE 服務帳號（顧客傳送對象）
                     </label>
                     <input type="text" class="form-control" value="https://line.me/R/ti/p/@260nqbpr" readonly style="background:#f8fafc; font-weight:700; color:#0f766e;">
+                </div>
+            </div>
+
+            <!-- Amego (光貿) Electronic Invoice Settings Card -->
+            <div style="background:#fff; border-radius:12px; border:2px solid #2563eb; padding:24px; max-width:800px; margin-bottom:24px; box-shadow:0 4px 16px rgba(37,99,235,0.08);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="font-size:24px;">🧾</span>
+                        <h3 style="font-size:16px; font-weight:800; color:#1e40af; margin:0;">光貿電子發票 (Amego) 自動開立與出單設定</h3>
+                    </div>
+                    <span id="amegoAppKeyStatusBadge" style="font-size:12px; background:#eff6ff; color:#1d4ed8; padding:3px 10px; border-radius:20px; font-weight:700; border:1px solid #bfdbfe;">
+                        尚未設定 App Key
+                    </span>
+                </div>
+
+                <p style="font-size:13px; color:#475569; line-height:1.6; margin-bottom:14px;">
+                    啟用後，線上付款訂單按下<strong>【接單製作 ➔】</strong>會自動呼叫光貿開立發票：<strong>有載具只出銷貨明細</strong>、<strong>無載具自動出「電子發票證明聯(含條碼+雙QR Code)＋銷貨明細」</strong>；現場現金單收款時可用<strong>鏡頭掃描客人載具</strong>再開立！
+                </p>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                    <div class="form-group">
+                        <label class="form-label" for="settingAmegoEnabled">光貿電子發票開關</label>
+                        <select id="settingAmegoEnabled" class="form-control" style="font-weight:700;">
+                            <option value="false">⚪ 停用（僅列印出餐小票）</option>
+                            <option value="true">🟢 啟用光貿自動開立電子發票</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="settingAmegoSandboxMode">運作環境模式</label>
+                        <select id="settingAmegoSandboxMode" class="form-control" style="font-weight:700;">
+                            <option value="true">🧪 測試模式（光貿測試統編 12345678，不消耗真實字軌）</option>
+                            <option value="false">🔥 正式上線模式（開立正式統一發票）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                    <div class="form-group">
+                        <label class="form-label" for="settingAmegoSellerTaxId">賣方公司統一編號 (8碼)</label>
+                        <input type="text" id="settingAmegoSellerTaxId" class="form-control" value="62053728" placeholder="62053728" maxlength="8">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="settingAmegoSellerName">賣方公司名稱（印於發票抬頭）</label>
+                        <input type="text" id="settingAmegoSellerName" class="form-control" value="微倫米有限公司" placeholder="微倫米有限公司">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="settingAmegoAppKey">光貿 App Key（從光貿後台「基本資料 → 公司資訊」複製）</label>
+                    <input type="password" id="settingAmegoAppKey" class="form-control" placeholder="留空表示維持已儲存之金鑰；首次設定請貼上 App Key">
+                    <small style="color:#64748b; font-size:11.5px; display:block; margin-top:4px;">
+                        🔒 金鑰儲存在後端資料庫（亦支援 Render 環境變數 <code>AMEGO_APP_KEY</code>），絕不會暴露給前台顧客。
+                    </small>
+                </div>
+
+                <div style="text-align:right;">
+                    <button type="button" class="btn-primary-admin" onclick="saveAmegoSettings()" style="background:#2563eb; border-color:#2563eb; padding:10px 24px;">
+                        <span>💾</span> 儲存光貿發票設定
+                    </button>
                 </div>
             </div>
         </section>
@@ -980,24 +1044,143 @@
         </div>
     </div>
 
-    <!-- ================= Modal 1: Thermal Receipt Print Preview ================= -->
+    <!-- ================= Modal 1: Thermal Receipt & E-Invoice Print Preview ================= -->
     <div class="modal-backdrop" id="receiptModalBackdrop" onclick="if(event.target===this) closeReceiptModal()">
-        <div class="modal-card" style="max-width:400px;">
+        <div class="modal-card" style="max-width:420px;">
             <div class="modal-header">
                 <div>
-                    <div class="modal-title">出單小票預覽</div>
-                    <div class="modal-subtitle">Thermal Receipt Print</div>
+                    <div class="modal-title" id="receiptModalTitle">出單與電子發票預覽</div>
+                    <div class="modal-subtitle" id="receiptModalSubtitle">58mm Thermal Print Preview</div>
                 </div>
                 <button class="btn-modal-close" onclick="closeReceiptModal()">&times;</button>
             </div>
-            <div class="modal-body" style="background:#f1f5f9;">
+            <div class="modal-body" style="background:#f1f5f9; max-height:68vh; overflow-y:auto;">
+                <div id="receiptModeBanner" style="display:none; margin-bottom:10px; padding:8px 12px; border-radius:8px; font-size:12.5px; font-weight:800; text-align:center;"></div>
                 <div class="receipt-wrapper" id="thermalReceiptContent">
-                    <!-- Dynamic receipt -->
+                    <!-- Dynamic receipt & MOF e-invoice -->
                 </div>
             </div>
-            <div class="modal-footer" style="justify-content:center;">
-                <button class="btn-primary-admin" onclick="printCurrentReceipt()" style="width:100%; justify-content:center; padding:12px;">
-                    <span>🖨️</span> 列印小票 (Print)
+            <div class="modal-footer" style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+                <button class="btn-primary-admin" onclick="printCurrentReceipt()" style="flex:2; justify-content:center; padding:12px;">
+                    <span>🖨️</span> 立即列印 (58mm)
+                </button>
+                <button id="btnVoidCurrentInvoice" class="btn-primary-admin" onclick="voidCurrentReceiptInvoice()" style="display:none; flex:1; justify-content:center; padding:12px; background:#dc2626; border-color:#dc2626;">
+                    <span>❌</span> 作廢發票
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= Modal 4: On-Site Collect Payment & Issue Invoice (With Camera Carrier Scanner!) ================= -->
+    <div class="modal-backdrop" id="collectInvoiceModalBackdrop" onclick="if(event.target===this) closeCollectInvoiceModal()">
+        <div class="modal-card" style="max-width:460px;">
+            <div class="modal-header" style="background:#065f46; color:#fff;">
+                <div>
+                    <div class="modal-title" style="color:#fff;">💵 現場收款並開立發票</div>
+                    <div class="modal-subtitle" id="collectInvoiceOrderLabel" style="color:#a7f3d0;">免掃描槍 · 支援鏡頭掃描客人手機條碼</div>
+                </div>
+                <button class="btn-modal-close" onclick="closeCollectInvoiceModal()" style="color:#fff;">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:72vh; overflow-y:auto;">
+                <input type="hidden" id="collectOrderId">
+                <div id="collectOrderSummaryBox" style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:12px 14px; margin-bottom:14px; font-size:13.5px;"></div>
+
+                <div class="form-group">
+                    <label class="form-label">實收付款方式</label>
+                    <select id="collectPaymentMethod" class="form-control" style="font-weight:700;">
+                        <option value="Cash">💵 現場現金</option>
+                        <option value="LinePay">💚 現場 LINE Pay</option>
+                        <option value="BankTransfer">🏦 銀行轉帳</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>📱 手機條碼載具（留空則開紙本發票）</span>
+                        <button type="button" id="btnToggleCarrierCamera" onclick="toggleCarrierCameraScanner('collectCarrierId', 'collectCameraRegion')" style="background:#2563eb; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer;">
+                            📷 用鏡頭掃描載具
+                        </button>
+                    </label>
+                    <input type="text" id="collectCarrierId" class="form-control" placeholder="例：/ABC+123（掃描或手動輸入；無載具請留空）" maxlength="8" style="text-transform:uppercase; font-family:monospace; font-size:16px; font-weight:800; letter-spacing:1.5px;" oninput="this.value=this.value.toUpperCase().replace(/\s/g,'')">
+                    <div id="collectCameraRegion" style="display:none; margin-top:10px; border:2px solid #2563eb; border-radius:10px; overflow:hidden; background:#000;"></div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">🏢 公司統編 (選填，8碼)</label>
+                        <input type="text" id="collectBuyerTaxId" class="form-control" placeholder="8碼統編" maxlength="8" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">公司抬頭 (選填)</label>
+                        <input type="text" id="collectBuyerTitle" class="form-control" placeholder="例：某某公司" maxlength="40">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex; gap:10px;">
+                <button type="button" class="btn-primary-admin" onclick="closeCollectInvoiceModal()" style="flex:1; justify-content:center; background:#64748b; border-color:#64748b;">取消</button>
+                <button type="button" id="btnConfirmCollectInvoice" class="btn-primary-admin" onclick="submitCollectAndInvoice()" style="flex:2; justify-content:center; background:#059669; border-color:#059669;">
+                    ✅ 確認收款並開立發票
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= Modal 5: Manual / Uber Eats Fast Invoice ================= -->
+    <div class="modal-backdrop" id="manualInvoiceModalBackdrop" onclick="if(event.target===this) closeManualInvoiceModal()">
+        <div class="modal-card" style="max-width:440px;">
+            <div class="modal-header" style="background:#059669; color:#fff;">
+                <div>
+                    <div class="modal-title" style="color:#fff;">🛵 Uber Eats / 散客快速開發票</div>
+                    <div class="modal-subtitle" style="color:#d1fae5;">輸入餐點總金額 → 直接串光貿開立並出紙</div>
+                </div>
+                <button class="btn-modal-close" onclick="closeManualInvoiceModal()" style="color:#fff;">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:72vh; overflow-y:auto;">
+                <div class="form-group">
+                    <label class="form-label">訂單來源</label>
+                    <select id="manualInvSource" class="form-control" style="font-weight:700;" onchange="onManualSourceChange()">
+                        <option value="UberEats">🛵 Uber Eats 外送訂單</option>
+                        <option value="WalkIn">🏪 現場散客直接開立</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">餐點總金額（NT$ 含稅） <span style="color:#dc2626;">*</span></label>
+                    <input type="number" id="manualInvAmount" class="form-control" placeholder="例如：280" min="1" step="1" style="font-size:24px; font-weight:900; text-align:center; color:#065f46;" onkeydown="if(event.key==='Enter') submitManualInvoice()">
+                    <small style="color:#64748b; font-size:11.5px; display:block; margin-top:4px;">💡 Uber Eats 請輸入「顧客餐點金額」（不含外送費，外送費由平台開立）。</small>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">發票品名</label>
+                    <input type="text" id="manualInvItemName" class="form-control" value="Uber Eats 美式煙燻餐點" placeholder="例如：德州燻烤牛胸肉餐盤">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>📱 手機載具（選填，留空即出紙本）</span>
+                        <button type="button" onclick="toggleCarrierCameraScanner('manualInvCarrierId', 'manualCameraRegion')" style="background:#2563eb; color:#fff; border:none; border-radius:6px; padding:4px 9px; font-size:11.5px; font-weight:700; cursor:pointer;">
+                            📷 掃描載具
+                        </button>
+                    </label>
+                    <input type="text" id="manualInvCarrierId" class="form-control" placeholder="無載具請留空（例如 /ABC+123）" maxlength="8" style="text-transform:uppercase; font-family:monospace; font-weight:700;" oninput="this.value=this.value.toUpperCase().replace(/\s/g,'')">
+                    <div id="manualCameraRegion" style="display:none; margin-top:8px; border:2px solid #2563eb; border-radius:10px; overflow:hidden; background:#000;"></div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="form-group">
+                        <label class="form-label">🏢 公司統編 (選填)</label>
+                        <input type="text" id="manualInvTaxId" class="form-control" placeholder="8碼統編" maxlength="8" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">備註 / UE 單號 (選填)</label>
+                        <input type="text" id="manualInvRemark" class="form-control" placeholder="例：UE #A1B2">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex; gap:10px;">
+                <button type="button" class="btn-primary-admin" onclick="closeManualInvoiceModal()" style="flex:1; justify-content:center; background:#64748b; border-color:#64748b;">取消</button>
+                <button type="button" id="btnSubmitManualInv" class="btn-primary-admin" onclick="submitManualInvoice()" style="flex:2; justify-content:center; background:#059669; border-color:#059669;">
+                    🧾 開立並印出發票
                 </button>
             </div>
         </div>
