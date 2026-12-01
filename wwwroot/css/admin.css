@@ -777,8 +777,8 @@ input:checked + .slider:before {
 }
 
 .mof-qr-box {
-  width: 78px;
-  height: 78px;
+  width: 72px;
+  height: 72px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -786,8 +786,8 @@ input:checked + .slider:before {
 
 .mof-qr-box svg,
 .mof-qr-box img {
-  width: 78px !important;
-  height: 78px !important;
+  width: 72px !important;
+  height: 72px !important;
   display: block;
 }
 
@@ -881,10 +881,10 @@ input:checked + .slider:before {
   .receipt-wrapper {
     display: block !important;
     position: static !important;
-    width: 54mm !important;
-    max-width: 54mm !important;
+    width: 50mm !important;
+    max-width: 50mm !important;
     margin: 0 !important;
-    padding: 1mm 1.5mm 4mm !important;
+    padding: 1mm 1mm 4mm 0.5mm !important;
     border: none !important;
     box-shadow: none !important;
     background: #ffffff !important;
@@ -893,10 +893,13 @@ input:checked + .slider:before {
   }
   .mof-invoice-proof,
   .mof-detail-section {
-    width: 51mm !important;
-    max-width: 51mm !important;
-    margin: 0 auto !important;
+    width: 48mm !important;
+    max-width: 48mm !important;
+    margin: 0 !important;
     padding: 2px 0 6px !important;
+  }
+  .mof-barcode-wrap svg {
+    max-width: 47mm !important;
   }
 }
 

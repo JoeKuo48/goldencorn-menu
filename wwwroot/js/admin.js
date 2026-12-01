@@ -1126,7 +1126,7 @@ async function renderReceiptView(data, forcedPrintMode = null) {
         ${proofHtml}
         <div class="mof-detail-section">
             <div class="receipt-header">
-                <div class="receipt-store-title" style="font-size:15px;">${data.storeName || 'GOLDEN CORN'} 銷貨明細</div>
+                <div class="receipt-store-title" style="font-size:13.5px; white-space:nowrap;">${data.storeName || 'GOLDEN CORN'} 銷貨明細</div>
                 <div style="font-size:11px;">賣方統編: ${data.sellerTaxId || '62053728'} · 電話: ${data.phone || '0910-237-105'}</div>
                 <div class="receipt-divider"></div>
                 <div style="font-size:15px; font-weight:900;">【 ${o.diningType === 'DineIn' ? `內用 桌號 ${o.tableNumber || ''}` : '外帶自取'} 】</div>
@@ -1254,7 +1254,10 @@ async function stopCarrierCameraScanner() {
     }
     if (activeScannerRegionId) {
         const el = document.getElementById(activeScannerRegionId);
-        if (el) el.style.display = "none";
+        if (el) {
+            el.style.display = "none";
+            el.innerHTML = "";
+        }
         activeScannerRegionId = null;
     }
 }
@@ -1273,29 +1276,85 @@ async function toggleCarrierCameraScanner(targetInputId, regionId) {
 
     const regionEl = document.getElementById(regionId);
     if (!regionEl) return;
+
+    // 建立內層鏡頭容器 + 水平對準線 + 提示文字（避免覆蓋清除問題）
+    const innerId = `${regionId}_cam`;
+    const statusId = `${regionId}_status`;
+    regionEl.innerHTML = `
+        <div style="position:relative; background:#000;">
+            <div id="${innerId}" style="width:100%;"></div>
+            <div style="pointer-events:none; position:absolute; left:8%; right:8%; top:50%; height:2px; background:rgba(239,68,68,0.85); box-shadow:0 0 6px rgba(239,68,68,0.9);"></div>
+        </div>
+        <div id="${statusId}" style="background:#0f172a; color:#e2e8f0; font-size:11.5px; padding:6px 10px; text-align:center; line-height:1.45;">
+            📷 掃描中… 請把手機載具條碼對準紅線（筆電鏡頭建議離 15～25cm、手機螢幕調暗一點減少反光）
+        </div>
+    `;
     regionEl.style.display = "block";
     activeScannerRegionId = regionId;
 
     try {
-        activeHtml5Scanner = new Html5Qrcode(regionId);
         const formatsToSupport = (typeof Html5QrcodeSupportedFormats !== "undefined")
-            ? [Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.QR_CODE]
+            ? [
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.QR_CODE
+            ]
             : undefined;
 
-        await activeHtml5Scanner.start(
-            { facingMode: "environment" },
-            { fps: 12, qrbox: { width: 250, height: 110 }, formatsToSupport },
-            async (decodedText) => {
-                const cleaned = (decodedText || "").trim().toUpperCase();
-                if (/^\/[0-9A-Z.\-+]{7}$/.test(cleaned)) {
-                    const inp = document.getElementById(targetInputId);
-                    if (inp) inp.value = cleaned;
-                    showAdminToast(`✅ 已成功掃描手機載具：${cleaned}`);
-                    await stopCarrierCameraScanner();
-                }
-            },
-            () => {}
-        );
+        // 重點：formatsToSupport 與 useBarCodeDetectorIfSupported 必須傳在建構子！
+        const ctorConfig = {
+            verbose: false,
+            experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+        };
+        if (formatsToSupport) ctorConfig.formatsToSupport = formatsToSupport;
+
+        activeHtml5Scanner = new Html5Qrcode(innerId, ctorConfig);
+
+        // 優先選擇後鏡頭（手機/平板），筆電則直接取內建鏡頭並要求 720p 高解析度
+        let cameraIdOrConfig = { facingMode: "environment" };
+        try {
+            const cameras = await Html5Qrcode.getCameras();
+            if (cameras && cameras.length > 0) {
+                const backCam = cameras.find(c => /back|rear|environment/i.test(c.label || ""));
+                const chosen = backCam || cameras[0];
+                cameraIdOrConfig = chosen.id;
+            }
+        } catch (camErr) {
+            console.warn("getCameras fallback:", camErr);
+        }
+
+        const scanConfig = {
+            fps: 15,
+            // 不裁切過小 qrbox，保留 Code 39 左右兩端空白區 (Quiet Zone) 才掃得出來！
+            disableFlip: false,
+            videoConstraints: {
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            }
+        };
+
+        const onScanSuccess = async (decodedText) => {
+            const raw = (decodedText || "").trim().toUpperCase().replace(/^\*+|\*+$/g, "");
+            const match = raw.match(/\/[0-9A-Z.\-+]{7}/);
+            const statusEl = document.getElementById(statusId);
+            if (match) {
+                const carrier = match[0];
+                const inp = document.getElementById(targetInputId);
+                if (inp) inp.value = carrier;
+                showAdminToast(`✅ 已成功掃描手機載具：${carrier}`);
+                await stopCarrierCameraScanner();
+            } else if (statusEl && raw) {
+                statusEl.textContent = `🔎 讀到條碼「${raw}」（非 / 開頭 8 碼載具，請對準手機條碼）`;
+            }
+        };
+
+        try {
+            await activeHtml5Scanner.start(cameraIdOrConfig, scanConfig, onScanSuccess, () => {});
+        } catch (hdErr) {
+            // 若部分筆電不支援 720p videoConstraints，自動降回預設解析度重試
+            console.warn("HD camera constraint fallback:", hdErr);
+            await activeHtml5Scanner.start(cameraIdOrConfig, { fps: 15, disableFlip: false }, onScanSuccess, () => {});
+        }
     } catch (err) {
         console.error("Camera scanner error:", err);
         showAdminToast("⚠️ 無法開啟鏡頭（請確認瀏覽器已允許相機權限），可直接手動輸入載具");
