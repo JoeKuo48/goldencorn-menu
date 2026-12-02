@@ -257,8 +257,8 @@
                     <input type="hidden" id="orderPaymentMethod" value="Cash">
                 </div>
 
-                <!-- Electronic Invoice / Carrier Selection -->
-                <div class="form-group" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px;">
+                <!-- Electronic Invoice / Carrier Selection (僅於後台開啟光貿「正式上線模式」時自動顯示) -->
+                <div class="form-group" id="checkoutInvoiceSection" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px;">
                     <label class="form-label" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                         <span>🧾 電子發票方式</span>
                         <span style="font-size:11px; color:#059669; font-weight:700;">環保免紙本可輸入載具</span>
@@ -459,7 +459,7 @@
                         <span style="color:var(--gc-text-muted);">付款方式</span>
                         <strong id="trackerPaymentMethod">-</strong>
                     </div>
-                    <div style="display:flex; justify-content:space-between;">
+                    <div id="trackerInvoiceRow" style="display:none; justify-content:space-between;">
                         <span style="color:var(--gc-text-muted);">電子發票</span>
                         <strong id="trackerInvoiceInfo" style="color:#059669;">紙本發票 (取餐附明細)</strong>
                     </div>
@@ -633,6 +633,6 @@
     <!-- Toast Notification Element -->
     <div class="toast-msg" id="toastMsg">通知訊息</div>
 
-    <script src="/js/app.js?v=5.0"></script>
+    <script src="/js/app.js?v=5.1"></script>
 </body>
 </html>

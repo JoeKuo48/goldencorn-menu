@@ -60,6 +60,10 @@ namespace GoldenCornOrder.Data
                 Console.WriteLine($"DB Migration Note: {ex.Message}");
             }
 
+            // 僅在全新空資料庫（尚無任何菜單品項）時才寫入初始預設菜單！
+            // 只要資料庫已有菜單，往後 Render 休眠重啟或重新部署皆「絕對不覆蓋、不還原、不重生」店長在後台調整過的任何品項、價格、描述、分類與配料！
+            if (!context.MenuItems.Any())
+            {
             // 1. Categories
             var catPlates = context.Categories.FirstOrDefault(c => c.Name == "美式餐盤");
             if (catPlates == null)
@@ -366,6 +370,7 @@ namespace GoldenCornOrder.Data
             }
 
             context.SaveChanges();
+            } // end if (!context.MenuItems.Any())
 
             // Store Settings (保留店家所有設定，重啟或重新部屬絕對不覆蓋！)
             var defaultSettings = new Dictionary<string, (string Value, string Desc)>

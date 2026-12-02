@@ -36,7 +36,16 @@ async function loadSettings() {
     }
 }
 
+function isLiveInvoiceEnabled() {
+    return !!(storeSettings && storeSettings.AmegoEnabled === "true" && storeSettings.AmegoIsSandbox !== "true");
+}
+
 function renderStoreSettings() {
+    const invSec = document.getElementById("checkoutInvoiceSection");
+    if (invSec) {
+        invSec.style.display = isLiveInvoiceEnabled() ? "block" : "none";
+    }
+
     const annEl = document.getElementById("announcementText");
     if (annEl && storeSettings.Announcement) {
         annEl.textContent = storeSettings.Announcement;
@@ -993,25 +1002,27 @@ async function submitOrder() {
     let buyerTaxId = null;
     let buyerTitle = null;
 
-    if (invoiceMode === "carrier") {
-        let rawCarrier = (document.getElementById("orderCarrierId")?.value || "").trim().toUpperCase().replace(/\s/g, "");
-        if (rawCarrier && !rawCarrier.startsWith("/") && rawCarrier.length === 7) rawCarrier = "/" + rawCarrier;
-        if (!/^\/[0-9A-Z.\-+]{7}$/.test(rawCarrier)) {
-            showToast("手機條碼載具格式錯誤（應為 / 開頭共 8 碼，例如 /ABC+123）");
-            document.getElementById("orderCarrierId")?.focus();
-            return;
+    if (isLiveInvoiceEnabled()) {
+        if (invoiceMode === "carrier") {
+            let rawCarrier = (document.getElementById("orderCarrierId")?.value || "").trim().toUpperCase().replace(/\s/g, "");
+            if (rawCarrier && !rawCarrier.startsWith("/") && rawCarrier.length === 7) rawCarrier = "/" + rawCarrier;
+            if (!/^\/[0-9A-Z.\-+]{7}$/.test(rawCarrier)) {
+                showToast("手機條碼載具格式錯誤（應為 / 開頭共 8 碼，例如 /ABC+123）");
+                document.getElementById("orderCarrierId")?.focus();
+                return;
+            }
+            carrierId = rawCarrier;
+            localStorage.setItem("gc_last_carrier", carrierId);
+        } else if (invoiceMode === "taxid") {
+            const rawTax = (document.getElementById("orderBuyerTaxId")?.value || "").trim();
+            if (!/^\d{8}$/.test(rawTax)) {
+                showToast("公司統一編號須為 8 碼數字");
+                document.getElementById("orderBuyerTaxId")?.focus();
+                return;
+            }
+            buyerTaxId = rawTax;
+            buyerTitle = (document.getElementById("orderBuyerTitle")?.value || "").trim() || null;
         }
-        carrierId = rawCarrier;
-        localStorage.setItem("gc_last_carrier", carrierId);
-    } else if (invoiceMode === "taxid") {
-        const rawTax = (document.getElementById("orderBuyerTaxId")?.value || "").trim();
-        if (!/^\d{8}$/.test(rawTax)) {
-            showToast("公司統一編號須為 8 碼數字");
-            document.getElementById("orderBuyerTaxId")?.focus();
-            return;
-        }
-        buyerTaxId = rawTax;
-        buyerTitle = (document.getElementById("orderBuyerTitle")?.value || "").trim() || null;
     }
 
     if (!name) {
@@ -1269,8 +1280,13 @@ function renderOrderTrackerData(order) {
         payEl.textContent = payText;
     }
 
+    const invRow = document.getElementById("trackerInvoiceRow");
     const invEl = document.getElementById("trackerInvoiceInfo");
-    if (invEl) {
+    const showTrackerInv = isLiveInvoiceEnabled() || (order.invoiceStatus === "Issued" && !!order.invoiceNumber);
+    if (invRow) {
+        invRow.style.display = showTrackerInv ? "flex" : "none";
+    }
+    if (invEl && showTrackerInv) {
         if (order.invoiceStatus === "Issued" && order.invoiceNumber) {
             invEl.textContent = order.carrierId
                 ? `✅ 已開立 ${order.invoiceNumber}（已存載具 ${order.carrierId}）`
