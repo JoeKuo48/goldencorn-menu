@@ -20,6 +20,7 @@ namespace GoldenCornOrder.Data
                 if (provider.Contains("Npgsql", StringComparison.OrdinalIgnoreCase))
                 {
                     context.Database.ExecuteSqlRaw(@"ALTER TABLE ""MenuItems"" ADD COLUMN IF NOT EXISTS ""StockQuantity"" integer NULL;");
+                    context.Database.ExecuteSqlRaw(@"ALTER TABLE ""OptionItems"" ADD COLUMN IF NOT EXISTS ""StockQuantity"" integer NULL;");
                     context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""CarrierId"" text NULL;");
                     context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""BuyerTaxId"" text NULL;");
                     context.Database.ExecuteSqlRaw(@"ALTER TABLE ""Orders"" ADD COLUMN IF NOT EXISTS ""BuyerTitle"" text NULL;");
@@ -37,6 +38,7 @@ namespace GoldenCornOrder.Data
                     var sqliteCols = new[]
                     {
                         @"ALTER TABLE ""MenuItems"" ADD COLUMN ""StockQuantity"" INTEGER NULL;",
+                        @"ALTER TABLE ""OptionItems"" ADD COLUMN ""StockQuantity"" INTEGER NULL;",
                         @"ALTER TABLE ""Orders"" ADD COLUMN ""CarrierId"" TEXT NULL;",
                         @"ALTER TABLE ""Orders"" ADD COLUMN ""BuyerTaxId"" TEXT NULL;",
                         @"ALTER TABLE ""Orders"" ADD COLUMN ""BuyerTitle"" TEXT NULL;",

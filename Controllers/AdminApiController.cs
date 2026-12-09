@@ -118,7 +118,7 @@ namespace GoldenCornOrder.Controllers
             }
             order.UpdatedAt = TaiwanTimeHelper.Now;
 
-            // If order cancelled, restore stock for items that have StockQuantity managed!
+            // If order cancelled, restore stock for items and options that have StockQuantity managed!
             if (dto.Status == "Cancelled" && oldStatus != "Cancelled")
             {
                 foreach (var orderItem in order.Items)
@@ -130,6 +130,32 @@ namespace GoldenCornOrder.Controllers
                         if (menuItem.StockQuantity > 0 && !menuItem.IsAvailable)
                         {
                             menuItem.IsAvailable = true; // Auto re-open when stock restored!
+                        }
+                    }
+
+                    // Restore side dish / add-on option stock across all matching option items
+                    if (orderItem.Options != null && orderItem.Options.Count > 0)
+                    {
+                        foreach (var orderOpt in orderItem.Options)
+                        {
+                            var optName = orderOpt.OptionName;
+                            var grpName = orderOpt.OptionGroupName;
+                            var matchingOpts = await _context.OptionItems
+                                .Include(o => o.OptionGroup)
+                                .Where(o => o.Name == optName && (string.IsNullOrEmpty(grpName) || (o.OptionGroup != null && o.OptionGroup.Name == grpName)))
+                                .ToListAsync();
+
+                            foreach (var opt in matchingOpts)
+                            {
+                                if (opt.StockQuantity.HasValue)
+                                {
+                                    opt.StockQuantity += orderItem.Quantity;
+                                    if (opt.StockQuantity > 0 && !opt.IsAvailable)
+                                    {
+                                        opt.IsAvailable = true;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -446,6 +472,7 @@ namespace GoldenCornOrder.Controllers
                             EnglishName = o.EnglishName,
                             ExtraPrice = o.ExtraPrice,
                             IsAvailable = o.IsAvailable,
+                            StockQuantity = o.StockQuantity,
                             DisplayOrder = o.DisplayOrder,
                             Tag = o.Tag
                         }).ToList()
@@ -523,6 +550,7 @@ namespace GoldenCornOrder.Controllers
                                 EnglishName = o.EnglishName,
                                 ExtraPrice = o.ExtraPrice,
                                 IsAvailable = o.IsAvailable,
+                                StockQuantity = o.StockQuantity,
                                 DisplayOrder = o.DisplayOrder,
                                 Tag = o.Tag
                             }).ToList()
@@ -718,6 +746,388 @@ namespace GoldenCornOrder.Controllers
             return Ok(new { success = true, message = "分類已刪除" });
         }
 
+        // POST: api/admin/options
+        [HttpPost("options")]
+        public async Task<IActionResult> CreateOptionItem([FromBody] OptionItemEditDto dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Name))
+            {
+                return BadRequest(new { message = "配料/加購名稱不能為空" });
+            }
+
+            var groupName = string.IsNullOrWhiteSpace(dto.GroupName) ? "美式餐盤自選配料" : dto.GroupName.Trim();
+            var name = dto.Name.Trim();
+            var englishName = (dto.EnglishName ?? "").Trim();
+            var tag = string.IsNullOrWhiteSpace(dto.Tag) ? null : dto.Tag.Trim();
+            var extraPrice = Math.Max(0, dto.ExtraPrice);
+            var displayOrder = dto.DisplayOrder > 0 ? dto.DisplayOrder : 1;
+            int? stockQty = dto.StockQuantity;
+            var isAvailable = dto.IsAvailable;
+            if (stockQty.HasValue && stockQty.Value <= 0)
+            {
+                stockQty = 0;
+                isAvailable = false;
+            }
+
+            // Ensure all plate items (RequiresPlateSides) have this OptionGroup
+            var plateItems = await _context.MenuItems
+                .Include(m => m.OptionGroups)
+                    .ThenInclude(g => g.Options)
+                .Where(m => m.RequiresPlateSides)
+                .ToListAsync();
+
+            var targetGroups = await _context.OptionGroups
+                .Include(g => g.Options)
+                .Where(g => g.Name == groupName)
+                .ToListAsync();
+
+            foreach (var plate in plateItems)
+            {
+                if (!plate.OptionGroups.Any(g => g.Name == groupName))
+                {
+                    var isSideGroup = groupName == "美式餐盤自選配料";
+                    var newGroup = new OptionGroup
+                    {
+                        MenuItemId = plate.Id,
+                        Name = groupName,
+                        EnglishName = isSideGroup ? "SIDE DISHES" : "LIMITED ADD-ON",
+                        Description = isSideGroup ? "美式餐盤附贈自選配料（以上擇一）" : "限量加購，售完為止",
+                        IsRequired = isSideGroup,
+                        MinSelect = isSideGroup ? 1 : 0,
+                        MaxSelect = 1,
+                        DisplayOrder = isSideGroup ? 1 : 2,
+                        Options = new List<OptionItem>()
+                    };
+                    plate.OptionGroups.Add(newGroup);
+                    targetGroups.Add(newGroup);
+                }
+            }
+
+            if (targetGroups.Count == 0)
+            {
+                return BadRequest(new { message = "目前尚無任何啟用「美式餐盤自選配料模式」的餐點，請先至少為一項主餐勾選該模式。" });
+            }
+
+            // Check duplicate name in target group
+            if (targetGroups.Any(g => g.Options.Any(o => o.Name == name)))
+            {
+                return BadRequest(new { message = $"群組「{groupName}」中已經存在「{name}」，請直接使用編輯功能修改。" });
+            }
+
+            OptionItem? firstCreated = null;
+            foreach (var grp in targetGroups)
+            {
+                var opt = new OptionItem
+                {
+                    Name = name,
+                    EnglishName = englishName,
+                    ExtraPrice = extraPrice,
+                    Tag = tag,
+                    DisplayOrder = displayOrder,
+                    StockQuantity = stockQty,
+                    IsAvailable = isAvailable
+                };
+                grp.Options.Add(opt);
+                firstCreated ??= opt;
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                success = true,
+                id = firstCreated?.Id ?? 0,
+                groupName,
+                name,
+                englishName,
+                extraPrice,
+                tag,
+                displayOrder,
+                stockQuantity = stockQty,
+                isAvailable,
+                updatedCount = targetGroups.Count
+            });
+        }
+
+        // PUT: api/admin/options/{id}
+        [HttpPut("options/{id}")]
+        public async Task<IActionResult> UpdateOptionItem(int id, [FromBody] OptionItemEditDto dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Name))
+            {
+                return BadRequest(new { message = "配料/加購名稱不能為空" });
+            }
+
+            var option = await _context.OptionItems
+                .Include(o => o.OptionGroup)
+                .FirstOrDefaultAsync(o => o.Id == id);
+
+            if (option == null)
+            {
+                return NotFound(new { message = "找不到該配料/加購選項" });
+            }
+
+            var oldName = option.Name;
+            var oldGroupName = option.OptionGroup?.Name;
+            var newGroupName = string.IsNullOrWhiteSpace(dto.GroupName) ? (oldGroupName ?? "美式餐盤自選配料") : dto.GroupName.Trim();
+            var newName = dto.Name.Trim();
+            var englishName = (dto.EnglishName ?? "").Trim();
+            var tag = string.IsNullOrWhiteSpace(dto.Tag) ? null : dto.Tag.Trim();
+            var extraPrice = Math.Max(0, dto.ExtraPrice);
+            var displayOrder = dto.DisplayOrder > 0 ? dto.DisplayOrder : 1;
+            int? stockQty = dto.StockQuantity;
+            var isAvailable = dto.IsAvailable;
+
+            if (stockQty.HasValue && stockQty.Value <= 0)
+            {
+                stockQty = 0;
+                isAvailable = false;
+            }
+
+            var matchingOptions = await _context.OptionItems
+                .Include(o => o.OptionGroup)
+                .Where(o => o.Name == oldName && (oldGroupName == null || (o.OptionGroup != null && o.OptionGroup.Name == oldGroupName)))
+                .ToListAsync();
+
+            var matchingIds = matchingOptions.Select(o => o.Id).ToHashSet();
+
+            // Check duplicate if name or group changed
+            if (newName != oldName || newGroupName != oldGroupName)
+            {
+                var hasDuplicate = await _context.OptionItems
+                    .Include(o => o.OptionGroup)
+                    .AnyAsync(o => !matchingIds.Contains(o.Id) && o.Name == newName && o.OptionGroup != null && o.OptionGroup.Name == newGroupName);
+
+                if (hasDuplicate)
+                {
+                    return BadRequest(new { message = $"群組「{newGroupName}」中已經存在「{newName}」，請使用其他名稱。" });
+                }
+            }
+
+            // If moving to a different group, ensure target group exists on each MenuItem
+            if (newGroupName != oldGroupName)
+            {
+                var menuItemIds = matchingOptions
+                    .Where(o => o.OptionGroup?.MenuItemId != null)
+                    .Select(o => o.OptionGroup!.MenuItemId!.Value)
+                    .Distinct()
+                    .ToList();
+
+                var menuItems = await _context.MenuItems
+                    .Include(m => m.OptionGroups)
+                    .Where(m => menuItemIds.Contains(m.Id))
+                    .ToListAsync();
+
+                foreach (var opt in matchingOptions)
+                {
+                    var menuItemId = opt.OptionGroup?.MenuItemId;
+                    if (menuItemId.HasValue)
+                    {
+                        var menuItem = menuItems.FirstOrDefault(m => m.Id == menuItemId.Value);
+                        if (menuItem != null)
+                        {
+                            var targetGroup = menuItem.OptionGroups.FirstOrDefault(g => g.Name == newGroupName);
+                            if (targetGroup == null)
+                            {
+                                var isSideGroup = newGroupName == "美式餐盤自選配料";
+                                targetGroup = new OptionGroup
+                                {
+                                    MenuItemId = menuItem.Id,
+                                    Name = newGroupName,
+                                    EnglishName = isSideGroup ? "SIDE DISHES" : "LIMITED ADD-ON",
+                                    Description = isSideGroup ? "美式餐盤附贈自選配料（以上擇一）" : "限量加購，售完為止",
+                                    IsRequired = isSideGroup,
+                                    MinSelect = isSideGroup ? 1 : 0,
+                                    MaxSelect = 1,
+                                    DisplayOrder = isSideGroup ? 1 : 2
+                                };
+                                menuItem.OptionGroups.Add(targetGroup);
+                            }
+                            opt.OptionGroup = targetGroup;
+                        }
+                    }
+                }
+            }
+
+            foreach (var opt in matchingOptions)
+            {
+                opt.Name = newName;
+                opt.EnglishName = englishName;
+                opt.ExtraPrice = extraPrice;
+                opt.Tag = tag;
+                opt.DisplayOrder = displayOrder;
+                opt.StockQuantity = stockQty;
+                opt.IsAvailable = isAvailable;
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                success = true,
+                id = option.Id,
+                groupName = newGroupName,
+                name = newName,
+                englishName,
+                extraPrice,
+                tag,
+                displayOrder,
+                stockQuantity = stockQty,
+                isAvailable,
+                updatedCount = matchingOptions.Count
+            });
+        }
+
+        // DELETE: api/admin/options/{id}
+        [HttpDelete("options/{id}")]
+        public async Task<IActionResult> DeleteOptionItem(int id)
+        {
+            var option = await _context.OptionItems
+                .Include(o => o.OptionGroup)
+                .FirstOrDefaultAsync(o => o.Id == id);
+
+            if (option == null)
+            {
+                return NotFound(new { message = "找不到該配料/加購選項" });
+            }
+
+            var groupName = option.OptionGroup?.Name;
+            var optionName = option.Name;
+
+            var matchingOptions = await _context.OptionItems
+                .Include(o => o.OptionGroup)
+                .Where(o => o.Name == optionName && (groupName == null || (o.OptionGroup != null && o.OptionGroup.Name == groupName)))
+                .ToListAsync();
+
+            _context.OptionItems.RemoveRange(matchingOptions);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { success = true, message = $"配料「{optionName}」已成功刪除", deletedCount = matchingOptions.Count });
+        }
+
+        // PUT: api/admin/options/{id}/stock
+        [HttpPut("options/{id}/stock")]
+        public async Task<IActionResult> UpdateOptionStock(int id, [FromBody] QuickUpdateStockDto dto)
+        {
+            var option = await _context.OptionItems
+                .Include(o => o.OptionGroup)
+                .FirstOrDefaultAsync(o => o.Id == id);
+
+            if (option == null)
+            {
+                return NotFound(new { message = "找不到該配料/加購選項" });
+            }
+
+            var groupName = option.OptionGroup?.Name;
+            var optionName = option.Name;
+
+            var matchingOptions = await _context.OptionItems
+                .Include(o => o.OptionGroup)
+                .Where(o => o.Name == optionName && (groupName == null || (o.OptionGroup != null && o.OptionGroup.Name == groupName)))
+                .ToListAsync();
+
+            int? stockQty = dto.StockQuantity;
+            bool? forcedAvail = null;
+            if (stockQty.HasValue)
+            {
+                if (stockQty.Value <= 0)
+                {
+                    stockQty = 0;
+                    forcedAvail = false;
+                }
+                else
+                {
+                    forcedAvail = true;
+                }
+            }
+            else
+            {
+                // Switched to unlimited: auto re-open if it was previously sold out due to 0 stock
+                if (option.StockQuantity.HasValue && option.StockQuantity.Value <= 0)
+                {
+                    forcedAvail = true;
+                }
+            }
+
+            foreach (var opt in matchingOptions)
+            {
+                opt.StockQuantity = stockQty;
+                if (forcedAvail.HasValue)
+                {
+                    opt.IsAvailable = forcedAvail.Value;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                success = true,
+                id = option.Id,
+                stockQuantity = option.StockQuantity,
+                isAvailable = option.IsAvailable,
+                updatedCount = matchingOptions.Count
+            });
+        }
+
+        // POST: api/admin/options/batch-stock
+        [HttpPost("options/batch-stock")]
+        public async Task<IActionResult> BatchUpdateOptionStock([FromBody] List<BatchStockItemDto> items)
+        {
+            if (items == null || items.Count == 0)
+            {
+                return BadRequest(new { message = "無更新資料" });
+            }
+
+            foreach (var b in items)
+            {
+                var option = await _context.OptionItems
+                    .Include(o => o.OptionGroup)
+                    .FirstOrDefaultAsync(o => o.Id == b.Id);
+
+                if (option == null) continue;
+
+                var groupName = option.OptionGroup?.Name;
+                var optionName = option.Name;
+
+                var matchingOptions = await _context.OptionItems
+                    .Include(o => o.OptionGroup)
+                    .Where(o => o.Name == optionName && (groupName == null || (o.OptionGroup != null && o.OptionGroup.Name == groupName)))
+                    .ToListAsync();
+
+                int? stockQty = b.StockQuantity;
+                bool? forcedAvail = null;
+                if (stockQty.HasValue)
+                {
+                    if (stockQty.Value <= 0)
+                    {
+                        stockQty = 0;
+                        forcedAvail = false;
+                    }
+                    else
+                    {
+                        forcedAvail = true;
+                    }
+                }
+                else if (option.StockQuantity.HasValue && option.StockQuantity.Value <= 0)
+                {
+                    forcedAvail = true;
+                }
+
+                foreach (var opt in matchingOptions)
+                {
+                    opt.StockQuantity = stockQty;
+                    if (forcedAvail.HasValue)
+                    {
+                        opt.IsAvailable = forcedAvail.Value;
+                    }
+                }
+            }
+
+            await _context.SaveChangesAsync();
+            return Ok(new { success = true, message = "今日所有配菜與加購庫存已批次更新完成！" });
+        }
+
         // POST: api/admin/options/{id}/toggle-availability
         [HttpPost("options/{id}/toggle-availability")]
         public async Task<IActionResult> ToggleOptionAvailability(int id)
@@ -731,7 +1141,8 @@ namespace GoldenCornOrder.Controllers
                 return NotFound(new { message = "找不到該配料/加購選項" });
             }
 
-            var newStatus = !option.IsAvailable;
+            var currentlyEffectiveAvailable = option.IsAvailable && (!option.StockQuantity.HasValue || option.StockQuantity.Value > 0);
+            var newStatus = !currentlyEffectiveAvailable;
             var groupName = option.OptionGroup?.Name;
             var optionName = option.Name;
 
@@ -744,11 +1155,16 @@ namespace GoldenCornOrder.Controllers
             foreach (var opt in matchingOptions)
             {
                 opt.IsAvailable = newStatus;
+                // If re-enabling an option whose stock had hit 0, clear limit to unlimited so it becomes orderable again
+                if (newStatus && opt.StockQuantity.HasValue && opt.StockQuantity.Value <= 0)
+                {
+                    opt.StockQuantity = null;
+                }
             }
 
             await _context.SaveChangesAsync();
 
-            return Ok(new { success = true, id = option.Id, isAvailable = newStatus, updatedCount = matchingOptions.Count });
+            return Ok(new { success = true, id = option.Id, isAvailable = newStatus, stockQuantity = option.StockQuantity, updatedCount = matchingOptions.Count });
         }
 
         // GET: api/admin/stats

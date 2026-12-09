@@ -70,6 +70,7 @@ namespace GoldenCornOrder.Controllers
                                             o.EnglishName,
                                             o.ExtraPrice,
                                             o.IsAvailable,
+                                            o.StockQuantity,
                                             o.Tag,
                                             o.DisplayOrder
                                         })

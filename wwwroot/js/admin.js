@@ -2115,6 +2115,16 @@ async function deleteCategory(catId) {
     }
 }
 
+let allOptionItems = [];
+
+function escapeHtmlAdmin(str) {
+    return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
 function renderOptionStockToggles() {
     const container = document.getElementById("adminOptionsStockContainer");
     if (!container) return;
@@ -2123,35 +2133,308 @@ function renderOptionStockToggles() {
     allMenuItems.forEach(m => {
         (m.optionGroups || []).forEach(g => {
             (g.options || []).forEach(o => {
-                if (!optionMap.has(o.name)) {
-                    optionMap.set(o.name, { ...o, groupName: g.name });
+                const key = `${g.name}::${o.name}`;
+                if (!optionMap.has(key)) {
+                    optionMap.set(key, {
+                        ...o,
+                        groupName: g.name,
+                        groupOrder: g.displayOrder || (g.name === "美式餐盤自選配料" ? 1 : 2)
+                    });
                 }
             });
         });
     });
 
+    allOptionItems = Array.from(optionMap.values()).sort((a, b) => {
+        if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+        if ((a.displayOrder || 0) !== (b.displayOrder || 0)) return (a.displayOrder || 0) - (b.displayOrder || 0);
+        return (a.id || 0) - (b.id || 0);
+    });
+
+    if (allOptionItems.length === 0) {
+        container.innerHTML = `<div style="grid-column:1/-1; color:var(--admin-muted); font-size:13px; padding:12px;">目前尚無配菜或加購品項，請點擊右上角「➕ 新增配菜 / 加購」建立。</div>`;
+        return;
+    }
+
     let html = "";
-    optionMap.forEach((opt) => {
+    allOptionItems.forEach((opt) => {
+        const isManaged = opt.stockQuantity !== null && opt.stockQuantity !== undefined;
+        const qtyVal = isManaged ? opt.stockQuantity : "";
+        const isEffectivelyAvailable = !!opt.isAvailable && (!isManaged || opt.stockQuantity > 0);
+
+        let statusBadge = `<span style="font-size:11px; font-weight:800; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:12px; border:1px solid #a7f3d0;">♾️ 不限數量</span>`;
+        if (!isEffectivelyAvailable) {
+            statusBadge = `<span style="font-size:11px; font-weight:800; color:#dc2626; background:#fef2f2; padding:2px 8px; border-radius:12px; border:1px solid #fecaca;">🔴 ${isManaged && opt.stockQuantity <= 0 ? '已售完 (0 份)' : '暫停供應'}</span>`;
+        } else if (isManaged) {
+            statusBadge = `<span style="font-size:11px; font-weight:800; color:${opt.stockQuantity <= 5 ? '#d97706' : '#2563eb'}; background:${opt.stockQuantity <= 5 ? '#fffbeb' : '#eff6ff'}; padding:2px 8px; border-radius:12px; border:1px solid ${opt.stockQuantity <= 5 ? '#fde68a' : '#bfdbfe'};">📦 剩 ${opt.stockQuantity} 份</span>`;
+        }
+
         html += `
-            <div style="background:#f8fafc; border:1px solid var(--admin-border); border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
-                <div>
-                    <strong>${opt.name}</strong> <small style="color:var(--admin-muted);">(${opt.groupName})</small>
-                    <div style="font-size:11px; color:var(--gc-gold); font-weight:700;">+NT$ ${opt.extraPrice}</div>
+            <div style="background:#f8fafc; border:1px solid ${!isEffectivelyAvailable ? '#fca5a5' : 'var(--admin-border)'}; border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                    <div style="min-width:0;">
+                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                            <strong style="font-size:14px; color:#1e293b;">${escapeHtmlAdmin(opt.name)}</strong>
+                            <small style="color:var(--admin-muted); font-size:11px;">(${escapeHtmlAdmin(opt.groupName)})</small>
+                        </div>
+                        ${opt.englishName ? `<div style="font-size:11px; color:#64748b;">${escapeHtmlAdmin(opt.englishName)}</div>` : ''}
+                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:3px;">
+                            <span style="font-size:12px; color:var(--gc-gold); font-weight:800;">+NT$ ${opt.extraPrice}</span>
+                            ${opt.tag ? `<span style="font-size:10px; background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:4px; font-weight:700;">${escapeHtmlAdmin(opt.tag)}</span>` : ''}
+                            <span style="font-size:10px; color:#94a3b8;">排序 #${opt.displayOrder || 1}</span>
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0;">
+                        ${statusBadge}
+                        <div style="display:flex; gap:4px;">
+                            <button type="button" class="btn-kds-action print" style="padding:3px 8px; font-size:11px;" onclick="openEditOptionModal(${opt.id})">✏️ 編輯</button>
+                            <button type="button" class="btn-kds-action cancel" style="padding:3px 7px; font-size:11px;" onclick="deleteOptionItem(${opt.id})" title="刪除配菜">🗑️</button>
+                        </div>
+                    </div>
                 </div>
-                <label class="stock-toggle-switch">
-                    <span class="switch">
-                        <input type="checkbox" ${opt.isAvailable ? 'checked' : ''} onchange="toggleOptionStock(${opt.id})">
-                        <span class="slider"></span>
-                    </span>
-                    <span style="font-size:12px; font-weight:700; color:${opt.isAvailable ? '#16a34a' : '#dc2626'};">
-                        ${opt.isAvailable ? '供應中' : '售完'}
-                    </span>
-                </label>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:8px; border-top:1px dashed #cbd5e1; flex-wrap:wrap;">
+                    <div style="display:inline-flex; align-items:center; gap:4px;">
+                        <span style="font-size:11px; font-weight:700; color:#475569; margin-right:2px;">庫存:</span>
+                        <button type="button" style="width:26px; height:26px; border:1px solid #cbd5e1; background:#ffffff; border-radius:5px; font-weight:900; cursor:pointer;" onclick="quickStepOptionStock(${opt.id}, -1)">-</button>
+                        <input type="number" id="optionStockInput_${opt.id}" class="option-quota-input" data-id="${opt.id}" value="${qtyVal}" placeholder="不限" style="width:54px; height:26px; text-align:center; font-size:12px; font-weight:800; border:1px solid #cbd5e1; border-radius:5px; background:#ffffff;" onchange="saveSingleOptionStock(${opt.id})">
+                        <button type="button" style="width:26px; height:26px; border:1px solid #cbd5e1; background:#ffffff; border-radius:5px; font-weight:900; cursor:pointer;" onclick="quickStepOptionStock(${opt.id}, 1)">+</button>
+                        <button type="button" style="font-size:10px; padding:3px 6px; background:#e2e8f0; border:1px solid #cbd5e1; border-radius:5px; cursor:pointer; font-weight:700;" onclick="setOptionStockUnlimited(${opt.id})" title="改為不限數量">不限</button>
+                    </div>
+                    <label class="stock-toggle-switch" style="margin:0;">
+                        <span class="switch">
+                            <input type="checkbox" ${isEffectivelyAvailable ? 'checked' : ''} onchange="toggleOptionStock(${opt.id})">
+                            <span class="slider"></span>
+                        </span>
+                        <span style="font-size:12px; font-weight:700; color:${isEffectivelyAvailable ? '#16a34a' : '#dc2626'};">
+                            ${isEffectivelyAvailable ? '供應中' : '售完'}
+                        </span>
+                    </label>
+                </div>
             </div>
         `;
     });
 
     container.innerHTML = html;
+}
+
+function populateOptionGroupSelect(selectedGroup) {
+    const select = document.getElementById("editOptionGroupName");
+    if (!select) return;
+
+    const defaults = [
+        { value: "美式餐盤自選配料", label: "美式餐盤自選配料（餐盤必選 1 項）" },
+        { value: "限量加購", label: "限量加購（可選購加點）" }
+    ];
+
+    const seen = new Set(defaults.map(d => d.value));
+    allOptionItems.forEach(o => {
+        if (o.groupName && !seen.has(o.groupName)) {
+            seen.add(o.groupName);
+            defaults.push({ value: o.groupName, label: o.groupName });
+        }
+    });
+
+    select.innerHTML = defaults.map(g =>
+        `<option value="${escapeHtmlAdmin(g.value)}" ${g.value === selectedGroup ? 'selected' : ''}>${escapeHtmlAdmin(g.label)}</option>`
+    ).join("");
+}
+
+function openCreateOptionModal() {
+    document.getElementById("editOptionId").value = "";
+    populateOptionGroupSelect("美式餐盤自選配料");
+    document.getElementById("editOptionName").value = "";
+    document.getElementById("editOptionEnglish").value = "";
+    document.getElementById("editOptionExtraPrice").value = "0";
+    const sideCount = allOptionItems.filter(o => o.groupName === "美式餐盤自選配料").length;
+    document.getElementById("editOptionOrder").value = String(sideCount + 1);
+    document.getElementById("editOptionStock").value = "";
+    document.getElementById("editOptionTag").value = "";
+    document.getElementById("editOptionAvailable").checked = true;
+
+    document.getElementById("editOptionModalTitle").textContent = "➕ 新增美式配菜 / 加購品項";
+    document.getElementById("editOptionModalSubtitle").textContent = "新增後將自動同步至所有美式餐盤";
+    document.getElementById("editOptionModalBackdrop").classList.add("show");
+}
+
+function openEditOptionModal(optionId) {
+    const opt = allOptionItems.find(o => o.id === optionId);
+    if (!opt) return;
+
+    document.getElementById("editOptionId").value = opt.id;
+    populateOptionGroupSelect(opt.groupName || "美式餐盤自選配料");
+    document.getElementById("editOptionName").value = opt.name || "";
+    document.getElementById("editOptionEnglish").value = opt.englishName || "";
+    document.getElementById("editOptionExtraPrice").value = opt.extraPrice ?? 0;
+    document.getElementById("editOptionOrder").value = opt.displayOrder || 1;
+    document.getElementById("editOptionStock").value = (opt.stockQuantity !== null && opt.stockQuantity !== undefined) ? opt.stockQuantity : "";
+    document.getElementById("editOptionTag").value = opt.tag || "";
+    const isManaged = opt.stockQuantity !== null && opt.stockQuantity !== undefined;
+    document.getElementById("editOptionAvailable").checked = !!opt.isAvailable && (!isManaged || opt.stockQuantity > 0);
+
+    document.getElementById("editOptionModalTitle").textContent = "✏️ 編輯美式配菜 / 加購品項";
+    document.getElementById("editOptionModalSubtitle").textContent = `修改「${opt.name}」的名稱、加價金額或庫存數量（同步所有美式餐盤）`;
+    document.getElementById("editOptionModalBackdrop").classList.add("show");
+}
+
+function closeEditOptionModal() {
+    document.getElementById("editOptionModalBackdrop").classList.remove("show");
+}
+
+async function saveOptionItem() {
+    const id = document.getElementById("editOptionId").value;
+    const groupName = document.getElementById("editOptionGroupName").value;
+    const name = document.getElementById("editOptionName").value.trim();
+    const englishName = document.getElementById("editOptionEnglish").value.trim();
+    const extraPrice = Math.max(0, parseFloat(document.getElementById("editOptionExtraPrice").value) || 0);
+    const displayOrder = parseInt(document.getElementById("editOptionOrder").value) || 1;
+    const stockVal = document.getElementById("editOptionStock").value.trim();
+    const stockQuantity = (stockVal === "" || stockVal === "-1") ? null : Math.max(0, parseInt(stockVal) || 0);
+    const tag = document.getElementById("editOptionTag").value.trim();
+    const isAvailable = document.getElementById("editOptionAvailable").checked && (stockQuantity === null || stockQuantity > 0);
+
+    if (!name) {
+        showAdminToast("⚠️ 請填寫配菜 / 加購名稱");
+        return;
+    }
+
+    const payload = {
+        groupName,
+        name,
+        englishName,
+        extraPrice,
+        displayOrder,
+        stockQuantity,
+        tag: tag || null,
+        isAvailable
+    };
+
+    try {
+        const url = id ? `/api/admin/options/${id}` : "/api/admin/options";
+        const method = id ? "PUT" : "POST";
+
+        const res = await fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            showAdminToast(id ? `✅ 配菜「${name}」已更新並同步所有美式餐盤！` : `✅ 已新增配菜「${name}」並同步所有美式餐盤！`);
+            closeEditOptionModal();
+            loadAdminMenu();
+        } else {
+            const err = await res.json().catch(() => ({}));
+            showAdminToast(err.message || "儲存配菜失敗");
+        }
+    } catch (e) {
+        showAdminToast("儲存失敗，請檢查網路連線");
+    }
+}
+
+async function deleteOptionItem(optionId) {
+    const opt = allOptionItems.find(o => o.id === optionId);
+    const optName = opt ? opt.name : "此配菜";
+
+    if (!confirm(`確定要刪除配菜「${optName}」嗎？\n刪除後將同步從所有美式餐盤選項中移除。`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/admin/options/${optionId}`, { method: "DELETE" });
+        if (res.ok) {
+            showAdminToast(`🗑️ 已刪除配菜「${optName}」`);
+            loadAdminMenu();
+        } else {
+            const err = await res.json().catch(() => ({}));
+            showAdminToast(err.message || "刪除配菜失敗");
+        }
+    } catch (e) {
+        showAdminToast("連線失敗");
+    }
+}
+
+async function quickStepOptionStock(optionId, delta) {
+    const opt = allOptionItems.find(o => o.id === optionId);
+    let currentVal = (opt && opt.stockQuantity !== null && opt.stockQuantity !== undefined) ? opt.stockQuantity : 0;
+
+    const input = document.getElementById(`optionStockInput_${optionId}`);
+    if (input && input.value !== "") {
+        currentVal = parseInt(input.value) || 0;
+    }
+
+    const newVal = Math.max(0, currentVal + delta);
+    await updateOptionStockOnServer(optionId, newVal);
+}
+
+async function saveSingleOptionStock(optionId) {
+    const input = document.getElementById(`optionStockInput_${optionId}`);
+    if (!input) return;
+    const valStr = input.value.trim();
+    const qty = (valStr === "" || valStr === "-1") ? null : Math.max(0, parseInt(valStr) || 0);
+    await updateOptionStockOnServer(optionId, qty);
+}
+
+async function setOptionStockUnlimited(optionId) {
+    await updateOptionStockOnServer(optionId, null);
+}
+
+async function updateOptionStockOnServer(optionId, qty) {
+    const opt = allOptionItems.find(o => o.id === optionId);
+    const optName = opt ? opt.name : "此配菜";
+
+    try {
+        const res = await fetch(`/api/admin/options/${optionId}/stock`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ stockQuantity: qty })
+        });
+
+        if (res.ok) {
+            if (qty === null) {
+                showAdminToast(`配菜「${optName}」已改為 ♾️ 不限數量`);
+            } else if (qty === 0) {
+                showAdminToast(`配菜「${optName}」庫存為 0，已自動標記售完 🔴`);
+            } else {
+                showAdminToast(`配菜「${optName}」今日剩餘數量更新為 ${qty} 份 📦`);
+            }
+            loadAdminMenu();
+        } else {
+            showAdminToast("配菜庫存更新失敗");
+        }
+    } catch (e) {
+        showAdminToast("連線錯誤，更新失敗");
+    }
+}
+
+async function saveAllOptionStockBatch() {
+    const inputs = document.querySelectorAll(".option-quota-input");
+    if (!inputs || inputs.length === 0) return;
+
+    const payload = [];
+    inputs.forEach(inp => {
+        const id = parseInt(inp.getAttribute("data-id"));
+        const valStr = inp.value.trim();
+        const qty = (valStr === "" || valStr === "-1") ? null : Math.max(0, parseInt(valStr) || 0);
+        payload.push({ id, stockQuantity: qty });
+    });
+
+    try {
+        const res = await fetch("/api/admin/options/batch-stock", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            showAdminToast("✅ 今日所有配菜與加購庫存已成功儲存！");
+            loadAdminMenu();
+        } else {
+            showAdminToast("配菜庫存批次更新失敗");
+        }
+    } catch (e) {
+        showAdminToast("連線錯誤，更新失敗");
+    }
 }
 
 async function toggleItemStock(itemId) {

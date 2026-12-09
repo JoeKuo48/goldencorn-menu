@@ -229,9 +229,38 @@ namespace GoldenCornOrder.Controllers
 
                         if (optItem != null)
                         {
-                            if (!optItem.IsAvailable)
+                            if (!optItem.IsAvailable || (optItem.StockQuantity.HasValue && optItem.StockQuantity.Value <= 0))
                             {
                                 return BadRequest(new { message = $"配料「{optItem.Name}」今日已售完" });
+                            }
+
+                            // 檢查並同步扣除配料/加購限量庫存（同步所有美式餐盤上的同名配料）
+                            if (optItem.StockQuantity.HasValue && optItem.StockQuantity.Value >= 0)
+                            {
+                                if (optItem.StockQuantity.Value < itemDto.Quantity)
+                                {
+                                    return BadRequest(new
+                                    {
+                                        message = $"很抱歉！配料「{optItem.Name}」今日僅剩 {optItem.StockQuantity.Value} 份，您點了 {itemDto.Quantity} 份，數量不足，請調整數量或改選其他配料！"
+                                    });
+                                }
+
+                                var optGroupName = optItem.OptionGroup?.Name;
+                                var optName = optItem.Name;
+                                var matchingOptions = await _context.OptionItems
+                                    .Include(o => o.OptionGroup)
+                                    .Where(o => o.Name == optName && (optGroupName == null || (o.OptionGroup != null && o.OptionGroup.Name == optGroupName)))
+                                    .ToListAsync();
+
+                                var remainingOptStock = Math.Max(0, optItem.StockQuantity.Value - itemDto.Quantity);
+                                foreach (var mo in matchingOptions)
+                                {
+                                    mo.StockQuantity = remainingOptStock;
+                                    if (remainingOptStock <= 0)
+                                    {
+                                        mo.IsAvailable = false; // 賣完自動標記為已售完
+                                    }
+                                }
                             }
 
                             itemOptionsExtra += optItem.ExtraPrice;
@@ -239,10 +268,12 @@ namespace GoldenCornOrder.Controllers
 
                             orderItemOptions.Add(new OrderItemOption
                             {
+                                OptionGroupId = optItem.OptionGroupId,
+                                OptionGroupName = optItem.OptionGroup?.Name ?? "",
                                 OptionItemId = optItem.Id,
                                 OptionName = optItem.Name,
-                                ExtraPrice = optItem.ExtraPrice,
-                                OptionGroupName = optItem.OptionGroup?.Name ?? ""
+                                OptionEnglishName = optItem.EnglishName,
+                                ExtraPrice = optItem.ExtraPrice
                             });
                         }
                     }

@@ -348,6 +348,35 @@ function handleItemClick(itemId) {
     }
 }
 
+function isOptionEffectivelyAvailable(opt) {
+    if (!opt) return false;
+    const isManaged = opt.stockQuantity !== null && opt.stockQuantity !== undefined;
+    return !!opt.isAvailable && (!isManaged || opt.stockQuantity > 0);
+}
+
+function getOptionInCartCount(groupName, optionName) {
+    return cart.reduce((sum, c) => {
+        const matched = (c.selectedOptions || []).some(so =>
+            so.optionName === optionName && (!groupName || !so.optionGroupName || so.optionGroupName === groupName)
+        );
+        return sum + (matched ? c.quantity : 0);
+    }, 0);
+}
+
+function findOptionMetaByGroupAndName(groupName, optionName) {
+    for (let cat of menuData) {
+        for (let m of (cat.menuItems || [])) {
+            for (let g of (m.optionGroups || [])) {
+                if (!groupName || g.name === groupName) {
+                    const found = (g.options || []).find(o => o.name === optionName);
+                    if (found) return found;
+                }
+            }
+        }
+    }
+    return null;
+}
+
 function openPlateOptionsModal(item) {
     const isManaged = item.stockQuantity !== null && item.stockQuantity !== undefined;
     const isSoldOut = !item.isAvailable || (isManaged && item.stockQuantity <= 0);
@@ -364,7 +393,7 @@ function openPlateOptionsModal(item) {
     if (item.optionGroups) {
         item.optionGroups.forEach(g => {
             if (g.isRequired && g.options && g.options.length > 0) {
-                const firstAvailable = g.options.find(o => o.isAvailable);
+                const firstAvailable = g.options.find(o => isOptionEffectivelyAvailable(o));
                 if (firstAvailable) {
                     selectedOptionIds.push(firstAvailable.id);
                 }
@@ -437,7 +466,17 @@ function renderOptionGroupsInModal(item) {
 
             (group.options || []).forEach(opt => {
                 const isChecked = selectedOptionIds.includes(opt.id);
-                const isAvailable = opt.isAvailable;
+                const isOptManaged = opt.stockQuantity !== null && opt.stockQuantity !== undefined;
+                const isAvailable = isOptionEffectivelyAvailable(opt);
+
+                let optStockBadge = "";
+                if (isAvailable && isOptManaged) {
+                    if (opt.stockQuantity <= 5) {
+                        optStockBadge = `<span style="font-size:10px; color:#dc2626; background:#fef2f2; border:1px solid #fecaca; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:4px;">🔥 僅剩 ${opt.stockQuantity} 份</span>`;
+                    } else {
+                        optStockBadge = `<span style="font-size:10px; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:4px;">剩 ${opt.stockQuantity} 份</span>`;
+                    }
+                }
 
                 html += `
                     <div class="option-item-row ${isChecked ? 'selected' : ''} ${!isAvailable ? 'sold-out' : ''}" 
@@ -451,7 +490,7 @@ function renderOptionGroupsInModal(item) {
                                    style="accent-color: var(--gc-green-primary);"
                                    onclick="event.stopPropagation(); handleOptionSelection(${group.id}, ${opt.id}, ${isSingleChoice}, ${isAvailable});" />
                             <div>
-                                <div>${opt.name} <small style="color:var(--gc-text-muted); font-size:11px;">${opt.englishName}</small></div>
+                                <div>${opt.name} <small style="color:var(--gc-text-muted); font-size:11px;">${opt.englishName || ''}</small>${optStockBadge}</div>
                                 ${opt.tag ? `<span style="font-size:10px; color:#b45309; background:#fef3c7; padding:1px 5px; border-radius:4px;">${opt.tag}</span>` : ''}
                             </div>
                         </div>
@@ -497,11 +536,26 @@ function handleOptionSelection(groupId, optionId, isSingleChoice, isAvailable) {
 }
 
 function adjustModalQty(delta) {
-    if (delta > 0 && currentPlateItem && currentPlateItem.stockQuantity !== null && currentPlateItem.stockQuantity !== undefined) {
-        const inCartTotal = cart.filter(c => c.menuItemId === currentPlateItem.id).reduce((s, c) => s + c.quantity, 0);
-        if (currentModalQty + delta + inCartTotal > currentPlateItem.stockQuantity) {
-            showToast(`很抱歉！「${currentPlateItem.name}」今日庫存僅剩 ${currentPlateItem.stockQuantity} 份！`);
-            return;
+    if (delta > 0 && currentPlateItem) {
+        if (currentPlateItem.stockQuantity !== null && currentPlateItem.stockQuantity !== undefined) {
+            const inCartTotal = cart.filter(c => c.menuItemId === currentPlateItem.id).reduce((s, c) => s + c.quantity, 0);
+            if (currentModalQty + delta + inCartTotal > currentPlateItem.stockQuantity) {
+                showToast(`很抱歉！「${currentPlateItem.name}」今日庫存僅剩 ${currentPlateItem.stockQuantity} 份！`);
+                return;
+            }
+        }
+        if (currentPlateItem.optionGroups) {
+            for (let g of currentPlateItem.optionGroups) {
+                for (let o of (g.options || [])) {
+                    if (selectedOptionIds.includes(o.id) && o.stockQuantity !== null && o.stockQuantity !== undefined) {
+                        const optInCart = getOptionInCartCount(g.name, o.name);
+                        if (currentModalQty + delta + optInCart > o.stockQuantity) {
+                            showToast(`很抱歉！配料「${o.name}」今日庫存僅剩 ${o.stockQuantity} 份！`);
+                            return;
+                        }
+                    }
+                }
+            }
         }
     }
     currentModalQty = Math.max(1, currentModalQty + delta);
@@ -552,6 +606,21 @@ function confirmAddPlateModal() {
                 if (!hasSelected) {
                     showToast(`請選擇「${group.name}」`);
                     return;
+                }
+            }
+            for (let o of (group.options || [])) {
+                if (selectedOptionIds.includes(o.id)) {
+                    if (!isOptionEffectivelyAvailable(o)) {
+                        showToast(`很抱歉！配料「${o.name}」今日已售完！`);
+                        return;
+                    }
+                    if (o.stockQuantity !== null && o.stockQuantity !== undefined) {
+                        const optInCart = getOptionInCartCount(group.name, o.name);
+                        if (optInCart + currentModalQty > o.stockQuantity) {
+                            showToast(`很抱歉！配料「${o.name}」今日庫存僅剩 ${o.stockQuantity} 份，購物車已有 ${optInCart} 份！`);
+                            return;
+                        }
+                    }
                 }
             }
         }
@@ -612,6 +681,17 @@ function addToCart(newItem) {
         }
     }
 
+    for (let so of (newItem.selectedOptions || [])) {
+        const optMeta = findOptionMetaByGroupAndName(so.optionGroupName, so.optionName);
+        if (optMeta && optMeta.stockQuantity !== null && optMeta.stockQuantity !== undefined) {
+            const optInCart = getOptionInCartCount(so.optionGroupName, so.optionName);
+            if (optInCart + newItem.quantity > optMeta.stockQuantity) {
+                showToast(`很抱歉！配料「${so.optionName}」今日庫存僅剩 ${optMeta.stockQuantity} 份，無法再加入！`);
+                return;
+            }
+        }
+    }
+
     const existingIndex = cart.findIndex(i => 
         i.menuItemId === newItem.menuItemId &&
         i.optionsSummary === newItem.optionsSummary &&
@@ -641,6 +721,16 @@ function updateCartItemQty(index, delta) {
                 if (totalInCart + delta > targetMenuItem.stockQuantity) {
                     showToast(`「${targetMenuItem.name}」今日僅剩 ${targetMenuItem.stockQuantity} 份囉！`);
                     return;
+                }
+            }
+            for (let so of (cart[index].selectedOptions || [])) {
+                const optMeta = findOptionMetaByGroupAndName(so.optionGroupName, so.optionName);
+                if (optMeta && optMeta.stockQuantity !== null && optMeta.stockQuantity !== undefined) {
+                    const optInCart = getOptionInCartCount(so.optionGroupName, so.optionName);
+                    if (optInCart + delta > optMeta.stockQuantity) {
+                        showToast(`配料「${so.optionName}」今日僅剩 ${optMeta.stockQuantity} 份囉！`);
+                        return;
+                    }
                 }
             }
         }

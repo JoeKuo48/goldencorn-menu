@@ -126,6 +126,18 @@ namespace GoldenCornOrder.Models
         public int? StockQuantity { get; set; }
     }
 
+    public class OptionItemEditDto
+    {
+        public string GroupName { get; set; } = "美式餐盤自選配料";
+        public string Name { get; set; } = string.Empty;
+        public string EnglishName { get; set; } = string.Empty;
+        public decimal ExtraPrice { get; set; } = 0;
+        public string? Tag { get; set; }
+        public int DisplayOrder { get; set; } = 1;
+        public bool IsAvailable { get; set; } = true;
+        public int? StockQuantity { get; set; }
+    }
+
     public class DashboardStatsDto
     {
         public decimal TodayRevenue { get; set; }
