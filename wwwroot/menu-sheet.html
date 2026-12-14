@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GOLDEN CORN 慢靈魂製造所 · 美式煙燻BBQ 一頁式菜單</title>
+    
+    <!-- Google Web Fonts for Retro Diner Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- QRCode & Html2Canvas Scripts -->
+    <script src="/js/qrcode.min.js"></script>
+    <script src="/js/html2canvas.min.js"></script>
+
+    <style>
+        :root {
+            --gc-green-dark: #122518;
+            --gc-green-primary: #1c3825;
+            --gc-green-light: #254b32;
+            --gc-gold: #c69214;
+            --gc-gold-dark: #a17409;
+            --gc-gold-light: #fef8e7;
+            --gc-cream-bg: #f7f3e8;
+            --gc-cream-card: #fdfbf7;
+            --gc-cream-surface: #ffffff;
+            --gc-text-dark: #142217;
+            --gc-text-muted: #526356;
+            --gc-border: #dfd7c5;
+            --gc-border-dark: #1c3825;
+            --font-display: 'Fraunces', 'DM Serif Display', 'Noto Serif TC', serif;
+            --font-sans: 'Plus Jakarta Sans', 'Noto Sans TC', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: #2b3a30;
+            color: var(--gc-text-dark);
+            line-height: 1.45;
+            padding: 30px 16px 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Top Action Bar (Hidden when exporting image / printing) */
+        .top-action-bar {
+            width: 100%;
+            max-width: 1080px;
+            background: #182e20;
+            border: 1px solid rgba(198, 146, 20, 0.4);
+            border-radius: 12px;
+            padding: 12px 20px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .action-bar-title {
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .action-bar-title strong {
+            color: #f7d268;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 800;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+
+        .btn-download-img {
+            background: #c69214;
+            color: #122518;
+            box-shadow: 0 4px 12px rgba(198, 146, 20, 0.35);
+        }
+
+        .btn-download-img:hover {
+            background: #e2a818;
+            transform: translateY(-1px);
+        }
+
+        .btn-print {
+            background: #ffffff;
+            color: #182e20;
+        }
+
+        .btn-print:hover {
+            background: #f1f5f9;
+        }
+
+        .btn-online-order {
+            background: #166534;
+            color: #ffffff;
+            border: 1px solid #4ade80;
+        }
+
+        .btn-online-order:hover {
+            background: #15803d;
+        }
+
+        /* ================= MAIN MENU POSTER BOARD ================= */
+        .poster-container {
+            width: 100%;
+            max-width: 1080px;
+            background: var(--gc-cream-card);
+            border: 4px solid var(--gc-green-dark);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+            position: relative;
+        }
+
+        /* Checkered Top and Bottom Bars (上下綠白格子) */
+        .poster-checkered-strip {
+            height: 18px;
+            width: 100%;
+            background-color: var(--gc-green-dark);
+            overflow: hidden;
+            display: block;
+            border-bottom: 2px solid var(--gc-green-dark);
+            line-height: 0;
+        }
+
+        .poster-checkered-strip.bottom {
+            border-bottom: none;
+            border-top: 2px solid var(--gc-green-dark);
+        }
+
+        .poster-inner-frame {
+            padding: 30px 34px 28px;
+            border: 1.5px solid rgba(198, 146, 20, 0.4);
+            margin: 10px;
+            border-radius: 12px;
+            background: #faf6ed;
+            position: relative;
+        }
+
+        /* 1. Header Area */
+        .poster-header {
+            text-align: center;
+            border-bottom: 2px solid var(--gc-green-dark);
+            padding-bottom: 18px;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .poster-hero-tag {
+            display: inline-block;
+            background: var(--gc-green-dark);
+            color: #fbd36b;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 3px;
+            padding: 4px 16px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            border: 1px solid var(--gc-gold);
+        }
+
+        .poster-main-title {
+            font-family: var(--font-display);
+            font-size: 46px;
+            font-weight: 900;
+            letter-spacing: 2.5px;
+            color: var(--gc-green-dark);
+            line-height: 1.1;
+            margin-bottom: 4px;
+        }
+
+        .poster-subtitle {
+            font-size: 14.5px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            color: var(--gc-gold-dark);
+            margin-bottom: 12px;
+        }
+
+        .poster-info-strip {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+            background: #ffffff;
+            border: 1px solid var(--gc-border);
+            padding: 8px 18px;
+            border-radius: 30px;
+            display: inline-flex;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .poster-info-strip span {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .poster-info-strip strong {
+            color: var(--gc-green-dark);
+        }
+
+        /* Category Header Pill */
+        .section-header-block {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--gc-green-dark);
+            color: #ffffff;
+            padding: 8px 16px 8px 18px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+            border-left: 6px solid var(--gc-gold);
+            box-shadow: 0 3px 8px rgba(18, 37, 24, 0.2);
+        }
+
+        .section-header-title {
+            font-family: var(--font-display);
+            font-size: 18px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+        }
+
+        .section-header-subtitle {
+            font-size: 11px;
+            letter-spacing: 2px;
+            font-weight: 800;
+            color: #f7d268;
+            text-transform: uppercase;
+        }
+
+        /* 2. BBQ Plates Section */
+        .bbq-plates-box {
+            margin-bottom: 22px;
+        }
+
+        .plate-side-rules-banner {
+            background: #f0fdf4;
+            border: 1.5px dashed #22c55e;
+            border-radius: 8px;
+            padding: 9px 14px;
+            font-size: 12.8px;
+            color: #166534;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            line-height: 1.4;
+        }
+
+        .plate-side-rules-banner strong {
+            color: #0f5132;
+            font-weight: 800;
+        }
+
+        .plates-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px 18px;
+        }
+
+        .dish-card {
+            background: #ffffff;
+            border: 1px solid #e2dac9;
+            border-radius: 10px;
+            padding: 11px 14px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.2s;
+        }
+
+        .dish-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 4px;
+        }
+
+        .dish-title-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .dish-name-tw {
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--gc-green-dark);
+            letter-spacing: 0.5px;
+        }
+
+        .dish-name-en {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .dish-badge {
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+            white-space: nowrap;
+        }
+
+        .dish-badge.rec {
+            background: #fee2e2;
+            color: #991b1b;
+            border-color: #fecaca;
+        }
+
+        .dish-price {
+            font-family: var(--font-display);
+            font-size: 18px;
+            font-weight: 900;
+            color: #b45309;
+            white-space: nowrap;
+            margin-left: 8px;
+        }
+
+        .dish-desc {
+            font-size: 11.8px;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        /* Sides selection box */
+        .sides-selection-card {
+            background: #ffffff;
+            border: 1.5px solid var(--gc-gold);
+            border-radius: 10px;
+            padding: 11px 16px;
+            margin-top: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .sides-selection-label {
+            font-size: 13.5px;
+            font-weight: 900;
+            color: var(--gc-green-dark);
+            white-space: nowrap;
+        }
+
+        .sides-items-list {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .side-item-pill {
+            background: #fdf8eb;
+            border: 1px solid #f2da9d;
+            font-size: 12px;
+            font-weight: 700;
+            color: #78350f;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .side-item-pill.addon {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #991b1b;
+            font-weight: 800;
+        }
+
+        /* 3. Mid Section (2 Columns: Snacks VS Greens & Sauces) */
+        .mid-columns-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-bottom: 20px;
+        }
+
+        .sub-column {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .snack-card {
+            background: #ffffff;
+            border: 1px solid #e2dac9;
+            border-radius: 8px;
+            padding: 9px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
+        }
+
+        .snack-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            max-width: 78%;
+        }
+
+        .snack-title-line {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .snack-title {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: var(--gc-green-dark);
+        }
+
+        .snack-desc {
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        .snack-price {
+            font-family: var(--font-display);
+            font-size: 16px;
+            font-weight: 900;
+            color: #b45309;
+            white-space: nowrap;
+        }
+
+        /* Sauces mini grid */
+        .sauces-mini-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 4px;
+        }
+
+        .sauce-card {
+            background: #ffffff;
+            border: 1px solid #e2dac9;
+            border-radius: 8px;
+            padding: 8px 10px;
+            text-align: center;
+        }
+
+        .sauce-name {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--gc-green-dark);
+            margin-bottom: 2px;
+        }
+
+        .sauce-price {
+            font-family: var(--font-display);
+            font-size: 14px;
+            font-weight: 900;
+            color: #b45309;
+        }
+
+        /* 4. Party Box Banner */
+        .party-box-banner {
+            background: linear-gradient(135deg, #182e20, #14281a);
+            border: 2px solid var(--gc-gold);
+            border-radius: 12px;
+            padding: 14px 20px;
+            color: #ffffff;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .party-box-content {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .party-badge-pill {
+            font-size: 10.5px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            background: var(--gc-gold);
+            color: #122518;
+            padding: 2px 10px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .party-title {
+            font-family: var(--font-display);
+            font-size: 18px;
+            font-weight: 900;
+            color: #fef8e7;
+            margin-bottom: 4px;
+            letter-spacing: 0.5px;
+        }
+
+        .party-desc {
+            font-size: 12px;
+            color: #cbd5e1;
+            line-height: 1.5;
+        }
+
+        .party-combos-pills {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .party-combo-tag {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            font-size: 11px;
+            font-weight: 700;
+            color: #fde68a;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+
+        /* 5. Footer: QR Code & Ordering Info */
+        .poster-footer-box {
+            background: #ffffff;
+            border: 2px solid var(--gc-green-dark);
+            border-radius: 12px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .qr-block-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .qr-canvas-box {
+            width: 106px;
+            height: 106px;
+            background: #ffffff;
+            border: 2px solid var(--gc-gold);
+            border-radius: 10px;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+        }
+
+        #qrCodeContainer {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #qrCodeContainer canvas, #qrCodeContainer img {
+            width: 96px !important;
+            height: 96px !important;
+            object-fit: contain;
+        }
+
+        .qr-text-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .qr-headline {
+            font-size: 15px;
+            font-weight: 900;
+            color: var(--gc-green-dark);
+            letter-spacing: 0.5px;
+        }
+
+        .qr-subtext {
+            font-size: 12px;
+            color: #475569;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .qr-badges {
+            display: flex;
+            gap: 6px;
+            margin-top: 4px;
+            flex-wrap: wrap;
+        }
+
+        .qr-tag {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #334155;
+            padding: 2px 7px;
+            border-radius: 4px;
+        }
+
+        .store-contact-meta {
+            text-align: right;
+            font-size: 12.5px;
+            line-height: 1.7;
+            color: #334155;
+        }
+
+        .store-contact-meta strong {
+            color: var(--gc-green-dark);
+            font-weight: 800;
+        }
+
+        .bottom-brand-motto {
+            text-align: center;
+            margin-top: 14px;
+            font-size: 12px;
+            letter-spacing: 2.5px;
+            font-weight: 900;
+            color: var(--gc-green-dark);
+            text-transform: uppercase;
+        }
+
+        /* Media Print & Export Overrides */
+        @media print {
+            body {
+                background: none;
+                padding: 0;
+            }
+            .top-action-bar {
+                display: none !important;
+            }
+            .poster-container {
+                max-width: 100%;
+                border: none;
+                box-shadow: none;
+                border-radius: 0;
+            }
+            .poster-inner-frame {
+                margin: 0;
+                padding: 20px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .plates-grid, .mid-columns-layout {
+                grid-template-columns: 1fr;
+            }
+            .poster-inner-frame {
+                padding: 20px 16px;
+            }
+            .poster-main-title {
+                font-size: 34px;
+            }
+            .store-contact-meta {
+                text-align: left;
+            }
+            .poster-footer-box {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Action Bar (For User to Download High-Res Image / Print) -->
+    <header class="top-action-bar" id="topActionBar">
+        <div class="action-bar-title">
+            GOLDEN CORN · <strong>Google 商家一頁式高畫質菜單</strong>
+        </div>
+        <div class="action-buttons">
+            <button class="btn-action btn-download-img" id="btnDownloadImg" onclick="downloadMenuPosterImage()">
+                一鍵下載高畫質菜單圖片 (PNG)
+            </button>
+            <button class="btn-action btn-print" onclick="window.print()">
+                列印 / 另存 PDF
+            </button>
+            <a href="/menu.html" target="_blank" class="btn-action btn-online-order">
+                前往線上點餐系統 ➔
+            </a>
+        </div>
+    </header>
+
+    <!-- Poster Board (Captured & Saved as Image) -->
+    <main class="poster-container" id="menuPoster">
+        
+        <!-- Top Checkered Strip (上下綠白格子) -->
+        <div class="poster-checkered-strip">
+            <svg width="100%" height="18" xmlns="http://www.w3.org/2000/svg" style="display:block; width:100%; height:18px;">
+                <defs>
+                    <pattern id="checkersPatternTop" width="36" height="18" patternUnits="userSpaceOnUse">
+                        <rect width="18" height="18" fill="#122518" />
+                        <rect x="18" width="18" height="18" fill="#f7f0df" />
+                    </pattern>
+                </defs>
+                <rect width="100%" height="18" fill="url(#checkersPatternTop)" />
+            </svg>
+        </div>
+
+        <div class="poster-inner-frame">
+
+            <!-- 1. Brand Header -->
+            <header class="poster-header">
+                <div>
+                    <span class="poster-hero-tag">TEXAS SMOKED BBQ &amp; SOUL FOOD</span>
+                </div>
+                <h1 class="poster-main-title">GOLDEN CORN · 慢靈魂製造所</h1>
+                <p class="poster-subtitle">原木低溫煙燻熟成 · 慢靈魂美式料理 · 經典德州風味</p>
+                <div class="poster-info-strip">
+                    <span><strong>門市取餐地址：</strong>高雄市楠梓區金富街85-1號</span>
+                    <span><strong>預約專線：</strong>0910-237-105</span>
+                    <span><strong>營業時間：</strong>週四至週六 16:30 - 22:30</span>
+                </div>
+            </header>
+
+            <!-- 2. Golden BBQ Plates (美式餐盤) -->
+            <section class="bbq-plates-box">
+                <div class="section-header-block">
+                    <div class="section-header-title">
+                        美式經典餐盤 · 低溫煙燻熟成
+                    </div>
+                    <div class="section-header-subtitle">
+                        GOLDEN BBQ PLATES
+                    </div>
+                </div>
+
+                <!-- Plate Side Dishes Rule Callout Banner -->
+                <div class="plate-side-rules-banner">
+                    <div>
+                        <strong>★ 美式餐盤皆附嫩葉生菜及自選配料（擇一）</strong>
+                    </div>
+                    <div id="sheetAddOnBanner">
+                        <strong>★ 限量加購：+NT$10 雞汁小米飯 (售完為止)</strong>
+                    </div>
+                </div>
+
+                <!-- BBQ Plates Grid (Dynamically synced from /api/menu) -->
+                <div class="plates-grid" id="sheetPlatesGrid">
+                    
+                    <!-- 1. 德州燻烤牛胸肉 -->
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">德州燻烤牛胸肉</span>
+                                <span class="dish-badge rec">主廚推薦</span>
+                            </div>
+                            <span class="dish-price">NT$ 250</span>
+                        </div>
+                        <div class="dish-name-en">Texas Smoked Brisket</div>
+                        <div class="dish-desc">冠軍香料柴火48小時低溫慢燻熟成，濃郁肉汁與天然木質香氣，限量供應。</div>
+                    </div>
+
+                    <!-- 2. 萊姆炭香鮭魚菲力 -->
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">萊姆炭香鮭魚菲力</span>
+                                <span class="dish-badge">海港直送</span>
+                            </div>
+                            <span class="dish-price">NT$ 240</span>
+                        </div>
+                        <div class="dish-name-en">Grilled Lime Salmon Fillet</div>
+                        <div class="dish-desc">蚵仔寮直送整條鮭魚只取菲力(可能會有小細刺請小心)</div>
+                    </div>
+
+                    <!-- 3. 克里奧萊姆鮮蝦 -->
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">克里奧萊姆鮮蝦</span>
+                                <span class="dish-badge">主廚手剝去腸泥</span>
+                            </div>
+                            <span class="dish-price">NT$ 230</span>
+                        </div>
+                        <div class="dish-name-en">Creole Shrimp</div>
+                        <div class="dish-desc">美國南方香料醃製，炙燒出脆彈鮮甜蝦肉，主廚悉心手剝。</div>
+                    </div>
+
+                    <!-- 4. 卡津風味烤魚 -->
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">卡津風味烤魚</span>
+                                <span class="dish-badge">預訂推薦</span>
+                            </div>
+                            <span class="dish-price">NT$ 230</span>
+                        </div>
+                        <div class="dish-name-en">Cajun Grilled Fish</div>
+                        <div class="dish-desc">路易斯安那州經典卡津風味，多種草本辛香料混合醃烤，溫和草本煙燻味。</div>
+                    </div>
+
+                    <!-- 5. 柴燻櫻桃鴨胸 -->
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">柴燻櫻桃鴨胸</span>
+                                <span class="dish-badge">需預訂</span>
+                            </div>
+                            <span class="dish-price">NT$ 220</span>
+                        </div>
+                        <div class="dish-name-en">Texas Smoked Duck Breast</div>
+                        <div class="dish-desc">嚴格控溫火候慢燻，保留禽肉粉嫩飽滿肉汁。</div>
+                    </div>
+
+                    <!-- 6. 柴燻慢烤豬沙朗 -->
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">柴燻慢烤豬沙朗</span>
+                                <span class="dish-badge rec">招牌必點</span>
+                            </div>
+                            <span class="dish-price">NT$ 210</span>
+                        </div>
+                        <div class="dish-name-en">Texas Smoked Pork Collar</div>
+                        <div class="dish-desc">獨門秘方醃製、柴火慢烤18小時，香氣逼人，軟嫩多汁完全不油膩。</div>
+                    </div>
+
+                    <!-- 7. 美式酸奶炸雞柳條 -->
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">美式酸奶炸雞柳條</span>
+                                <span class="dish-badge">超人氣</span>
+                            </div>
+                            <span class="dish-price">NT$ 190</span>
+                        </div>
+                        <div class="dish-name-en">Chicken Tender with Yogurt</div>
+                        <div class="dish-desc">嚴選鮮嫩雞柳現裹現炸，沾特調蒔蘿酸奶醬，美式靈魂滿分！</div>
+                    </div>
+
+                    <!-- 8. 克里奧雞腿排 -->
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">克里奧雞腿排</span>
+                                <span class="dish-badge">人氣首選</span>
+                            </div>
+                            <span class="dish-price">NT$ 180</span>
+                        </div>
+                        <div class="dish-name-en">Creole Chicken Thigh</div>
+                        <div class="dish-desc">南方辛香料醃烤入味，大人小孩皆喜愛。</div>
+                    </div>
+
+                </div>
+
+                <!-- Plate Sides & Add-ons Summary Strip -->
+                <div class="sides-selection-card">
+                    <div class="sides-selection-label">
+                        餐盤配料一覽：
+                    </div>
+                    <div class="sides-items-list" id="sheetSidesList">
+                        <span class="side-item-pill">蘋果捲心菜 (+NT$0)</span>
+                        <span class="side-item-pill">美式奶油玉米 (+NT$0)</span>
+                        <span class="side-item-pill">薯塊沙拉 (+NT$10)</span>
+                        <span class="side-item-pill">火烤起司紅薯 (+NT$20)</span>
+                        <span class="side-item-pill">咖哩優格水煮蛋 (+NT$20)</span>
+                        <span class="side-item-pill addon">+NT$10 雞汁小米飯 (限量加購 售完為止)</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Mid Section: Snacks & Veggies & Sauces (2 Columns) -->
+            <section class="mid-columns-layout">
+                
+                <!-- Left Column: 美墨小點 (SNACKS) -->
+                <div class="sub-column" id="sheetLeftCol">
+                    <div class="section-header-block">
+                        <div class="section-header-title">
+                            美墨經典小點
+                        </div>
+                        <div class="section-header-subtitle">
+                            SNACKS &amp; FRIES
+                        </div>
+                    </div>
+
+                    <!-- 美式燒烤玉米肋排 -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">美式燒烤玉米肋排</span>
+                                <span class="dish-badge rec">必點招牌</span>
+                            </div>
+                            <div class="snack-desc">Golden Corn招牌必點！特調醬料刷烤，沾酸奶醬實在太搭</div>
+                        </div>
+                        <span class="snack-price">NT$ 110</span>
+                    </div>
+
+                    <!-- 黑松露醬細薯 -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">黑松露醬細薯</span>
+                            </div>
+                            <div class="snack-desc">酥脆鞋帶細薯拌入高檔黑松露醬</div>
+                        </div>
+                        <span class="snack-price">NT$ 110</span>
+                    </div>
+
+                    <!-- 辣辣的花椒細薯 -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">辣辣的花椒細薯</span>
+                                <span class="dish-badge">微辣推薦</span>
+                            </div>
+                            <div class="snack-desc">辣辣的麻麻的</div>
+                        </div>
+                        <span class="snack-price">NT$ 80</span>
+                    </div>
+
+                    <!-- 海鹽經典美式細薯 -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">海鹽經典美式細薯</span>
+                            </div>
+                            <div class="snack-desc">通常餐酒館才吃得到</div>
+                        </div>
+                        <span class="snack-price">NT$ 70</span>
+                    </div>
+
+                    <!-- 燻烤起司馬鈴薯 -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">燻烤起司馬鈴薯</span>
+                            </div>
+                            <div class="snack-desc">刷上奶油燻烤至綿密口感，塞入濃郁傑克寇比起司</div>
+                        </div>
+                        <span class="snack-price">NT$ 70</span>
+                    </div>
+
+                </div>
+
+                <!-- Right Column: 蔬菜沙拉 & 風味沾醬 (GREENS & SAUCES) -->
+                <div class="sub-column" id="sheetRightCol">
+                    <div class="section-header-block">
+                        <div class="section-header-title">
+                            最佳綠葉 ＆ 特製沾醬
+                        </div>
+                        <div class="section-header-subtitle">
+                            GREENS &amp; SAUCE
+                        </div>
+                    </div>
+
+                    <!-- 燒烤青椒甜椒 (替換原手撕豬沙拉) -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">燒烤青椒甜椒</span>
+                            </div>
+                            <div class="snack-desc">BBQ青椒不能缺席的吧</div>
+                        </div>
+                        <span class="snack-price">NT$ 100</span>
+                    </div>
+
+                    <!-- 燒烤厚切櫛瓜 -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">燒烤厚切櫛瓜</span>
+                            </div>
+                            <div class="snack-desc">厚切才爽快</div>
+                        </div>
+                        <span class="snack-price">NT$ 100</span>
+                    </div>
+
+                    <!-- 燒烤杏鮑菇 -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">燒烤杏鮑菇</span>
+                            </div>
+                            <div class="snack-desc">烤菇需要耐心</div>
+                        </div>
+                        <span class="snack-price">NT$ 100</span>
+                    </div>
+
+                    <!-- 純 水耕嫩生菜杯 -->
+                    <div class="snack-card">
+                        <div class="snack-info">
+                            <div class="snack-title-line">
+                                <span class="snack-title">純 水耕嫩生菜杯</span>
+                            </div>
+                            <div class="snack-desc">內行人點來包肉吃！附蘋果油醋醬與蒔蘿優格醬</div>
+                        </div>
+                        <span class="snack-price">NT$ 80</span>
+                    </div>
+
+                    <!-- 主廚特調風味沾醬 3款 -->
+                    <div class="sauces-mini-grid">
+                        <div class="sauce-card">
+                            <div class="sauce-name">卡羅萊納BBQ醬</div>
+                            <div class="sauce-price">NT$ 15</div>
+                        </div>
+                        <div class="sauce-card">
+                            <div class="sauce-name">蒔蘿優格醬</div>
+                            <div class="sauce-price">NT$ 15</div>
+                        </div>
+                        <div class="sauce-card">
+                            <div class="sauce-name">燒烤酸辣醬</div>
+                            <div class="sauce-price">NT$ 25</div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- 4. Party Box & Catering Banner (派對餐盒與露營真空包) -->
+            <section class="party-box-banner">
+                <div class="party-box-content">
+                    <span class="party-badge-pill">PARTY BOX &amp; CAMPING PACK</span>
+                    <h2 class="party-title">美式煙燻派對餐盒 ＆ 露營真空包預訂</h2>
+                    <p class="party-desc">
+                        專為露營野餐、朋友聚會、公司下午茶與慶生打造的大份量靈魂盛宴！柴火慢燻熟成，隔水加熱即享大師級烤肉。
+                    </p>
+                    <div class="party-combos-pills">
+                        <span class="party-combo-tag">組合 1：精緻美式小聚會 (4-8人)</span>
+                        <span class="party-combo-tag">組合 2：經典美式狂歡派對 (16-20人)</span>
+                        <span class="party-combo-tag">組合 3：露營野餐真空即享包</span>
+                    </div>
+                </div>
+                <div style="font-size: 12px; color: #fde68a; font-weight: 700; text-align: right; line-height: 1.6;">
+                    ★ 製程耗時繁複，請提前 2~3 天預訂<br>
+                    ★ 歡迎私訊 IG 或 LINE 由主廚為您規劃！
+                </div>
+            </section>
+
+            <!-- 5. Footer: QR Code & Ordering Info -->
+            <footer class="poster-footer-box">
+                <div class="qr-block-wrapper">
+                    <div class="qr-canvas-box">
+                        <div id="qrCodeContainer"></div>
+                    </div>
+                    <div class="qr-text-info">
+                        <div class="qr-headline">手機掃描 QR Code 立即線上預約點餐</div>
+                        <div class="qr-subtext">
+                            免現場排隊 · 自由挑選出餐時段 · 支援 LINE Pay / 銀行轉帳<br>
+                            線上點餐網址：<strong>goldencorn.onrender.com</strong>
+                        </div>
+                        <div class="qr-badges">
+                            <span class="qr-tag">快速點餐</span>
+                            <span class="qr-tag">外帶預約</span>
+                            <span class="qr-tag">現場內用</span>
+                            <span class="qr-tag">支援 LINE Pay</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="store-contact-meta" id="sheetStoreMeta">
+                    <div><strong>門市地址：</strong>高雄市楠梓區金富街85-1號</div>
+                    <div><strong>營業時間：</strong>週四至週六 16:30 - 22:30《週日至週三僅接受提前預訂》</div>
+                    <div><strong>訂餐電話：</strong>0910-237-105 &nbsp;|&nbsp; <strong>LINE 客服：</strong>@260nqbpr</div>
+                    <div><strong>官方 IG：</strong>@goldencorn_diner（追蹤最新出爐與限定菜色）</div>
+                </div>
+            </footer>
+
+            <div class="bottom-brand-motto">
+                STAY GOLDEN &nbsp;·&nbsp; 慢靈魂製造所 &nbsp;·&nbsp; STAY HUNGRY
+            </div>
+
+        </div>
+
+        <!-- Bottom Checkered Strip (上下綠白格子) -->
+        <div class="poster-checkered-strip bottom">
+            <svg width="100%" height="18" xmlns="http://www.w3.org/2000/svg" style="display:block; width:100%; height:18px;">
+                <defs>
+                    <pattern id="checkersPatternBottom" width="36" height="18" patternUnits="userSpaceOnUse">
+                        <rect width="18" height="18" fill="#122518" />
+                        <rect x="18" width="18" height="18" fill="#f7f0df" />
+                    </pattern>
+                </defs>
+                <rect width="100%" height="18" fill="url(#checkersPatternBottom)" />
+            </svg>
+        </div>
+
+    </main>
+
+    <!-- Script to Generate QR Code, Sync Live Menu & Handle PNG Export -->
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            initQrCode();
+            syncMenuSheetFromApi();
+        });
+
+        function escSheetHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        async function syncMenuSheetFromApi() {
+            try {
+                const [menuRes, settingsRes] = await Promise.all([
+                    fetch("/api/menu"),
+                    fetch("/api/settings").catch(() => null)
+                ]);
+
+                if (menuRes && menuRes.ok) {
+                    const categories = await menuRes.json();
+                    renderLiveMenuSheet(categories);
+                }
+
+                if (settingsRes && settingsRes.ok) {
+                    const s = await settingsRes.json();
+                    const metaEl = document.getElementById("sheetStoreMeta");
+                    if (metaEl && (s.Address || s.BusinessHours || s.Phone)) {
+                        metaEl.innerHTML = `
+                            <div><strong>門市地址：</strong>${escSheetHtml(s.Address || "高雄市楠梓區金富街85-1號")}</div>
+                            <div><strong>營業時間：</strong>${escSheetHtml(s.BusinessHours || "週四至週六 16:30 - 22:30")}</div>
+                            <div><strong>訂餐電話：</strong>${escSheetHtml(s.Phone || "0910-237-105")} &nbsp;|&nbsp; <strong>LINE 客服：</strong>@260nqbpr</div>
+                            <div><strong>官方 IG：</strong>@goldencorn_diner（追蹤最新出爐與限定菜色）</div>
+                        `;
+                    }
+                }
+            } catch (err) {
+                console.warn("Menu sheet dynamic sync skipped (using static fallback):", err);
+            }
+        }
+
+        function renderLiveMenuSheet(categories) {
+            if (!Array.isArray(categories) || categories.length === 0) return;
+
+            // 1. Plates Section
+            const plateCat = categories.find(c => c.name === "美式餐盤") || categories[0];
+            const platesGrid = document.getElementById("sheetPlatesGrid");
+            if (plateCat && platesGrid && Array.isArray(plateCat.menuItems) && plateCat.menuItems.length > 0) {
+                platesGrid.innerHTML = plateCat.menuItems.map(item => `
+                    <div class="dish-card">
+                        <div class="dish-top-row">
+                            <div class="dish-title-group">
+                                <span class="dish-name-tw">${escSheetHtml(item.name)}</span>
+                                ${item.badge ? `<span class="dish-badge ${item.badge.includes('推薦') || item.badge.includes('招牌') ? 'rec' : ''}">${escSheetHtml(item.badge)}</span>` : ''}
+                            </div>
+                            <span class="dish-price">NT$ ${item.price}</span>
+                        </div>
+                        ${item.englishName ? `<div class="dish-name-en">${escSheetHtml(item.englishName)}</div>` : ''}
+                        ${item.description ? `<div class="dish-desc">${escSheetHtml(item.description)}</div>` : ''}
+                    </div>
+                `).join("");
+            }
+
+            // 2. Side Dishes & Add-ons (dynamically collected from plate optionGroups)
+            const sidesList = document.getElementById("sheetSidesList");
+            const addOnBanner = document.getElementById("sheetAddOnBanner");
+            const sideOpts = [];
+            const addOnOpts = [];
+            const seenKeys = new Set();
+
+            categories.forEach(c => {
+                (c.menuItems || []).forEach(m => {
+                    (m.optionGroups || []).forEach(g => {
+                        (g.options || []).forEach(o => {
+                            const key = `${g.name}::${o.name}`;
+                            if (seenKeys.has(key)) return;
+                            seenKeys.add(key);
+                            if (g.name === "美式餐盤自選配料" || g.isRequired) {
+                                sideOpts.push(o);
+                            } else {
+                                addOnOpts.push(o);
+                            }
+                        });
+                    });
+                });
+            });
+
+            if (sidesList && (sideOpts.length > 0 || addOnOpts.length > 0)) {
+                const sidePills = sideOpts.map(o =>
+                    `<span class="side-item-pill">${escSheetHtml(o.name)} (+NT$${o.extraPrice})${o.tag ? ` (${escSheetHtml(o.tag)})` : ''}</span>`
+                );
+                const addOnPills = addOnOpts.map(o =>
+                    `<span class="side-item-pill addon">+NT$${o.extraPrice} ${escSheetHtml(o.name)}${o.tag ? ` (${escSheetHtml(o.tag)})` : ''}</span>`
+                );
+                sidesList.innerHTML = sidePills.concat(addOnPills).join("");
+            }
+
+            if (addOnBanner && addOnOpts.length > 0) {
+                const addOnText = addOnOpts.map(o => `+NT$${o.extraPrice} ${escSheetHtml(o.name)}${o.tag ? ` (${escSheetHtml(o.tag)})` : ''}`).join(" / ");
+                addOnBanner.innerHTML = `<strong>★ 限量加購：${addOnText}</strong>`;
+            }
+
+            // 3. Left Column: 美墨小點 + 美式轟趴 (or extra categories)
+            const leftCol = document.getElementById("sheetLeftCol");
+            const snacksCat = categories.find(c => c.name === "美墨小點");
+            const partyFoodCat = categories.find(c => c.name === "美式轟趴");
+            if (leftCol && snacksCat && Array.isArray(snacksCat.menuItems) && snacksCat.menuItems.length > 0) {
+                let leftHtml = `
+                    <div class="section-header-block">
+                        <div class="section-header-title">${escSheetHtml(snacksCat.name)}</div>
+                        <div class="section-header-subtitle">${escSheetHtml(snacksCat.englishName || "SNACKS & FRIES")}</div>
+                    </div>
+                `;
+                snacksCat.menuItems.forEach(item => {
+                    leftHtml += `
+                        <div class="snack-card">
+                            <div class="snack-info">
+                                <div class="snack-title-line">
+                                    <span class="snack-title">${escSheetHtml(item.name)}</span>
+                                    ${item.badge ? `<span class="dish-badge ${item.badge.includes('招牌') ? 'rec' : ''}">${escSheetHtml(item.badge)}</span>` : ''}
+                                </div>
+                                ${item.description ? `<div class="snack-desc">${escSheetHtml(item.description)}</div>` : ''}
+                            </div>
+                            <span class="snack-price">NT$ ${item.price}</span>
+                        </div>
+                    `;
+                });
+                if (partyFoodCat && Array.isArray(partyFoodCat.menuItems) && partyFoodCat.menuItems.length > 0) {
+                    leftHtml += `
+                        <div class="section-header-block" style="margin-top:14px;">
+                            <div class="section-header-title">${escSheetHtml(partyFoodCat.name)}</div>
+                            <div class="section-header-subtitle">${escSheetHtml(partyFoodCat.englishName || "PARTY FOOD")}</div>
+                        </div>
+                    `;
+                    partyFoodCat.menuItems.forEach(item => {
+                        leftHtml += `
+                            <div class="snack-card">
+                                <div class="snack-info">
+                                    <div class="snack-title-line">
+                                        <span class="snack-title">${escSheetHtml(item.name)}</span>
+                                        ${item.badge ? `<span class="dish-badge rec">${escSheetHtml(item.badge)}</span>` : ''}
+                                    </div>
+                                    ${item.description ? `<div class="snack-desc">${escSheetHtml(item.description)}</div>` : ''}
+                                </div>
+                                <span class="snack-price">NT$ ${item.price}</span>
+                            </div>
+                        `;
+                    });
+                }
+                leftCol.innerHTML = leftHtml;
+            }
+
+            // 4. Right Column: 吃點蔬菜 / 最佳綠葉 + 醬料
+            const rightCol = document.getElementById("sheetRightCol");
+            const veggieCat = categories.find(c => c.name === "吃點蔬菜");
+            const saladCat = categories.find(c => c.name === "最佳綠葉");
+            const sauceCat = categories.find(c => c.name === "醬料");
+            const greenItems = [
+                ...(veggieCat?.menuItems || []),
+                ...(saladCat?.menuItems || [])
+            ];
+            if (rightCol && (greenItems.length > 0 || (sauceCat?.menuItems || []).length > 0)) {
+                let rightHtml = `
+                    <div class="section-header-block">
+                        <div class="section-header-title">吃點蔬菜 ＆ 特製沾醬</div>
+                        <div class="section-header-subtitle">VEGETABLE &amp; SAUCE</div>
+                    </div>
+                `;
+                greenItems.forEach(item => {
+                    rightHtml += `
+                        <div class="snack-card">
+                            <div class="snack-info">
+                                <div class="snack-title-line">
+                                    <span class="snack-title">${escSheetHtml(item.name)}</span>
+                                    ${item.badge ? `<span class="dish-badge">${escSheetHtml(item.badge)}</span>` : ''}
+                                </div>
+                                ${item.description ? `<div class="snack-desc">${escSheetHtml(item.description)}</div>` : ''}
+                            </div>
+                            <span class="snack-price">NT$ ${item.price}</span>
+                        </div>
+                    `;
+                });
+                if (sauceCat && Array.isArray(sauceCat.menuItems) && sauceCat.menuItems.length > 0) {
+                    rightHtml += `<div class="sauces-mini-grid">`;
+                    sauceCat.menuItems.forEach(sItem => {
+                        rightHtml += `
+                            <div class="sauce-card">
+                                <div class="sauce-name">${escSheetHtml(sItem.name)}</div>
+                                <div class="sauce-price">NT$ ${sItem.price}</div>
+                            </div>
+                        `;
+                    });
+                    rightHtml += `</div>`;
+                }
+                rightCol.innerHTML = rightHtml;
+            }
+        }
+
+        function initQrCode() {
+            const container = document.getElementById("qrCodeContainer");
+            if (!container) return;
+            const orderUrl = "https://goldencorn.onrender.com/menu.html";
+
+            if (window.QRCode) {
+                container.innerHTML = "";
+                new QRCode(container, {
+                    text: orderUrl,
+                    width: 96,
+                    height: 96,
+                    colorDark: "#122518",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } else {
+                // Inline SVG fallback if library is not loaded
+                container.innerHTML = '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAlgAAAJYAQMAAACEqAqfAAAABlBMVEX///8AAABVwtN+AAAACXBIWXMAAA7EAAAOxAGVKw4bAAAC6ElEQVR4nO3dPXKsMBBGUVEEhLMElsLS5KWxFJZASDCFniV16w/seoEDbN0vGgvp4KxLLZgx5gdjXZuP8rJzh3xa3Ckjn1nNeFl3YmFhYWE92jrKtS9vTX7y4NzmRyY/UqyUiaNcNsWtsLCwsLA6spY079XUoRDrr61yq9IaZN2BhYWFhfUbrcm1ecuc3TOT7DuwsLCwsLDKOhQ6VLMfmdJIESwsLCys7q2cXIfOPGjj8uFSh4pgYWFhYT3dalOdUYS6YOO+45SelVpNsLCwsLB6sb7IIhPurk1y+PG/wcLCwsJ6gGVdkVAcJLHP1GSXarL4ajJLNflQHQsLCwurF6vqWam+yvlDc0ahlkn7jj0Vrkv/CwsLCwvrz1uzXK16VsFyUTe5Z+ViHSqs+F9gYWFhYT3Vyi2oWTpUNq0Mk4+0N9EzCiOFRJ9nSvsOLCwsLKw+LJkXIz2rI002rs6evq9DowsMFhYWFlY3Vq5Dxs/bZVezuLOsTMU7eGLd9aywsLCwsJ5r2XjJyEo9rg7Z0rOwOqfZd5ibOoSFhYWF1ZFlpA7J5Gsd0hclcpOrGcHCwsLCeq4lK6tSEHT9/oyQt7+mTziFBW9ZWveZsLCwsLB6sGxCZ5knZUWtfM9K15RNLiwsLCysjqzFj25+/kvemqhi47KzHBsbK87DwsLCwnq4FbcRZc9K9TZBWOux1P/CwsLCwurLmsvz7bVcmbPfjdj46cTCwsLC6sS6Sz4Md3kwnJWHZ6PyraouFhYWFhbWky3r2oTaobdpbpyPv9vfDPLBwsLCwurFkg8xet4Rqs6c5o3NTkT+GKTJJTfHwsLCwnq4tbiYa59J5oXl1UqN9pn8AiwsLCysri3n9B28qaxMxtehtnC5SHxZh7CwsLCwOrI01hWRsfa3SlfzfR3CwsLCwnqAlZP3HZ+7jC1VilF0Pd925TvXaaOChYWFhdWL1aaxcqEZ5FlY1TcZSf8OFhYWFlYf1g/mH8XAV2NIfFKiAAAAAElFTkSuQmCC" alt="點餐 QR Code" style="width:96px; height:96px; object-fit:contain;">';
+            }
+        }
+
+        async function downloadMenuPosterImage() {
+            const btn = document.getElementById("btnDownloadImg");
+            const poster = document.getElementById("menuPoster");
+            if (!poster) return;
+
+            const originalBtnText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = "正在生成 2400px 超高畫質圖檔...";
+
+            try {
+                // Ensure QR code is drawn
+                initQrCode();
+
+                // Wait 150ms for layout stabilization
+                await new Promise(r => setTimeout(r, 150));
+
+                const canvas = await html2canvas(poster, {
+                    scale: 2.2, // 2.2x scale for crisp 2400px width on Google Maps
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: "#f7f3e8"
+                });
+
+                // Generate PNG download
+                const imgData = canvas.toDataURL("image/png");
+                const link = document.createElement("a");
+                link.download = "GoldenCorn_Google商家一頁式菜單.png";
+                link.href = imgData;
+                link.click();
+
+                btn.innerHTML = "下載成功！已儲存至您的電腦";
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = originalBtnText;
+                }, 3000);
+
+            } catch (err) {
+                console.error("Image generation failed:", err);
+                alert("圖片匯出失敗，請改用瀏覽器【列印 ➔ 另存為 PDF 或圖片】功能");
+                btn.disabled = false;
+                btn.innerHTML = originalBtnText;
+            }
+        }
+    </script>
+</body>
+</html>

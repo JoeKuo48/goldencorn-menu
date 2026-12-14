@@ -138,6 +138,12 @@ namespace GoldenCornOrder.Models
         public int? StockQuantity { get; set; }
     }
 
+    public class OptionReorderItemDto
+    {
+        public int Id { get; set; }
+        public int DisplayOrder { get; set; }
+    }
+
     public class DashboardStatsDto
     {
         public decimal TodayRevenue { get; set; }

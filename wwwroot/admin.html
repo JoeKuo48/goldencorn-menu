@@ -16,7 +16,7 @@
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <script src="/js/admin.js?v=5.3"></script>
+    <script src="/js/admin.js?v=5.4"></script>
 </head>
 <body>
 
@@ -182,8 +182,8 @@
                         </button>
                     </div>
                 </div>
-                <div id="adminOptionsStockContainer" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px;">
-                    <!-- Dynamically populated options editor & stock cards -->
+                <div id="adminOptionsStockContainer" style="display:flex; flex-direction:column; gap:18px;">
+                    <!-- Dynamically populated grouped options editor & stock cards -->
                 </div>
             </div>
 
@@ -1392,7 +1392,7 @@
 
                 <div class="form-group">
                     <label class="form-label" for="editOptionName">配菜 / 加購名稱 <span style="color:#dc2626;">*</span></label>
-                    <input type="text" id="editOptionName" class="form-control" placeholder="例: 美式奶油玉米、薯塊沙拉、起司通心粉">
+                    <input type="text" id="editOptionName" class="form-control" placeholder="例: 美式奶油玉米、薯塊沙拉、咖哩優格水煮蛋">
                 </div>
 
                 <div class="form-group">
@@ -1416,11 +1416,20 @@
                         📦 今日限量庫存數量 (份)
                     </label>
                     <div style="display:flex; gap:10px; align-items:center;">
-                        <input type="number" id="editOptionStock" class="form-control" placeholder="留空或填 -1 代表不限數量" style="background:#ffffff; font-weight:700;">
-                        <button type="button" class="btn-primary-admin" style="white-space:nowrap; padding:8px 14px; font-size:12px; background:#64748b; border-color:#64748b;" onclick="document.getElementById('editOptionStock').value=''">設為不限</button>
+                        <input type="number" id="editOptionStock" class="form-control" placeholder="留空或填 -1 代表不限數量" style="background:#ffffff; font-weight:700;" oninput="handleEditOptionStockInput(this)">
+                        <button type="button" class="btn-primary-admin" style="white-space:nowrap; padding:8px 14px; font-size:12px; background:#64748b; border-color:#64748b;" onclick="setEditOptionStockPreset('')">設為不限</button>
                     </div>
-                    <small style="font-size:12px; color:#15803d; display:block; margin-top:4px; line-height:1.4;">
-                        💡 填入數字（例如 20）代表今日限量 20 份，客人每點 1 份自動扣 1，賣完自動鎖定顯示已售完！留空則為不限數量。
+                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                        <span style="font-size:11px; color:#166534; font-weight:700; align-self:center;">快速設定：</span>
+                        <button type="button" class="btn-img-preset" onclick="setEditOptionStockPreset(5)">5 份</button>
+                        <button type="button" class="btn-img-preset" onclick="setEditOptionStockPreset(10)">10 份</button>
+                        <button type="button" class="btn-img-preset" onclick="setEditOptionStockPreset(15)">15 份</button>
+                        <button type="button" class="btn-img-preset" onclick="setEditOptionStockPreset(20)">20 份</button>
+                        <button type="button" class="btn-img-preset" onclick="setEditOptionStockPreset(30)">30 份</button>
+                        <button type="button" class="btn-img-preset" onclick="setEditOptionStockPreset('')">♾️ 不限</button>
+                    </div>
+                    <small style="font-size:12px; color:#15803d; display:block; margin-top:6px; line-height:1.4;">
+                        💡 填入大於 0 的數字會自動勾選「開放供應中」，客人每點 1 份自動扣 1，扣到 0 自動鎖定售完！
                     </small>
                 </div>
 

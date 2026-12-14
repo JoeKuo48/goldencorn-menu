@@ -2152,70 +2152,164 @@ function renderOptionStockToggles() {
     });
 
     if (allOptionItems.length === 0) {
-        container.innerHTML = `<div style="grid-column:1/-1; color:var(--admin-muted); font-size:13px; padding:12px;">目前尚無配菜或加購品項，請點擊右上角「➕ 新增配菜 / 加購」建立。</div>`;
+        container.innerHTML = `<div style="color:var(--admin-muted); font-size:13px; padding:12px;">目前尚無配菜或加購品項，請點擊右上角「➕ 新增配菜 / 加購」建立。</div>`;
         return;
     }
 
-    let html = "";
-    allOptionItems.forEach((opt) => {
-        const isManaged = opt.stockQuantity !== null && opt.stockQuantity !== undefined;
-        const qtyVal = isManaged ? opt.stockQuantity : "";
-        const isEffectivelyAvailable = !!opt.isAvailable && (!isManaged || opt.stockQuantity > 0);
+    // Group options clearly by OptionGroup (美式餐盤自選配料 vs 限量加購 vs others)
+    const groupedMap = new Map();
+    allOptionItems.forEach(opt => {
+        const gName = opt.groupName || "美式餐盤自選配料";
+        if (!groupedMap.has(gName)) groupedMap.set(gName, []);
+        groupedMap.get(gName).push(opt);
+    });
 
-        let statusBadge = `<span style="font-size:11px; font-weight:800; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:12px; border:1px solid #a7f3d0;">♾️ 不限數量</span>`;
-        if (!isEffectivelyAvailable) {
-            statusBadge = `<span style="font-size:11px; font-weight:800; color:#dc2626; background:#fef2f2; padding:2px 8px; border-radius:12px; border:1px solid #fecaca;">🔴 ${isManaged && opt.stockQuantity <= 0 ? '已售完 (0 份)' : '暫停供應'}</span>`;
-        } else if (isManaged) {
-            statusBadge = `<span style="font-size:11px; font-weight:800; color:${opt.stockQuantity <= 5 ? '#d97706' : '#2563eb'}; background:${opt.stockQuantity <= 5 ? '#fffbeb' : '#eff6ff'}; padding:2px 8px; border-radius:12px; border:1px solid ${opt.stockQuantity <= 5 ? '#fde68a' : '#bfdbfe'};">📦 剩 ${opt.stockQuantity} 份</span>`;
-        }
+    let html = "";
+    groupedMap.forEach((groupOpts, groupName) => {
+        const isMainSide = groupName === "美式餐盤自選配料";
+        const groupIcon = isMainSide ? "🥗" : "🍚";
+        const groupHint = isMainSide ? "餐盤必選 1 項 · 點擊名稱或「編輯」即可修改" : "限量加購項目 · 可自由調整加價與庫存";
+        const headerBg = isMainSide ? "#f0fdf4" : "#fefce8";
+        const headerBorder = isMainSide ? "#bbf7d0" : "#fde68a";
+        const headerColor = isMainSide ? "#166534" : "#92400e";
 
         html += `
-            <div style="background:#f8fafc; border:1px solid ${!isEffectivelyAvailable ? '#fca5a5' : 'var(--admin-border)'}; border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                    <div style="min-width:0;">
-                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
-                            <strong style="font-size:14px; color:#1e293b;">${escapeHtmlAdmin(opt.name)}</strong>
-                            <small style="color:var(--admin-muted); font-size:11px;">(${escapeHtmlAdmin(opt.groupName)})</small>
-                        </div>
-                        ${opt.englishName ? `<div style="font-size:11px; color:#64748b;">${escapeHtmlAdmin(opt.englishName)}</div>` : ''}
-                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:3px;">
-                            <span style="font-size:12px; color:var(--gc-gold); font-weight:800;">+NT$ ${opt.extraPrice}</span>
-                            ${opt.tag ? `<span style="font-size:10px; background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:4px; font-weight:700;">${escapeHtmlAdmin(opt.tag)}</span>` : ''}
-                            <span style="font-size:10px; color:#94a3b8;">排序 #${opt.displayOrder || 1}</span>
-                        </div>
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:${headerBg}; border:1px solid ${headerBorder}; border-radius:8px; padding:8px 12px; margin-bottom:10px;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="font-size:15px;">${groupIcon}</span>
+                        <strong style="font-size:14px; color:${headerColor};">${escapeHtmlAdmin(groupName)}（共 ${groupOpts.length} 項）</strong>
+                        <span style="font-size:12px; color:#64748b;">${groupHint}</span>
                     </div>
-                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0;">
-                        ${statusBadge}
-                        <div style="display:flex; gap:4px;">
-                            <button type="button" class="btn-kds-action print" style="padding:3px 8px; font-size:11px;" onclick="openEditOptionModal(${opt.id})">✏️ 編輯</button>
-                            <button type="button" class="btn-kds-action cancel" style="padding:3px 7px; font-size:11px;" onclick="deleteOptionItem(${opt.id})" title="刪除配菜">🗑️</button>
-                        </div>
-                    </div>
+                    <button type="button" class="btn-kds-action print" style="padding:4px 10px; font-size:12px; background:#ffffff; color:${headerColor}; border:1px solid ${headerBorder};" onclick="openCreateOptionModal('${escapeHtmlAdmin(groupName)}')">
+                        ➕ 新增到此區
+                    </button>
                 </div>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:8px; border-top:1px dashed #cbd5e1; flex-wrap:wrap;">
-                    <div style="display:inline-flex; align-items:center; gap:4px;">
-                        <span style="font-size:11px; font-weight:700; color:#475569; margin-right:2px;">庫存:</span>
-                        <button type="button" style="width:26px; height:26px; border:1px solid #cbd5e1; background:#ffffff; border-radius:5px; font-weight:900; cursor:pointer;" onclick="quickStepOptionStock(${opt.id}, -1)">-</button>
-                        <input type="number" id="optionStockInput_${opt.id}" class="option-quota-input" data-id="${opt.id}" value="${qtyVal}" placeholder="不限" style="width:54px; height:26px; text-align:center; font-size:12px; font-weight:800; border:1px solid #cbd5e1; border-radius:5px; background:#ffffff;" onchange="saveSingleOptionStock(${opt.id})">
-                        <button type="button" style="width:26px; height:26px; border:1px solid #cbd5e1; background:#ffffff; border-radius:5px; font-weight:900; cursor:pointer;" onclick="quickStepOptionStock(${opt.id}, 1)">+</button>
-                        <button type="button" style="font-size:10px; padding:3px 6px; background:#e2e8f0; border:1px solid #cbd5e1; border-radius:5px; cursor:pointer; font-weight:700;" onclick="setOptionStockUnlimited(${opt.id})" title="改為不限數量">不限</button>
-                    </div>
-                    <label class="stock-toggle-switch" style="margin:0;">
-                        <span class="switch">
-                            <input type="checkbox" ${isEffectivelyAvailable ? 'checked' : ''} onchange="toggleOptionStock(${opt.id})">
-                            <span class="slider"></span>
-                        </span>
-                        <span style="font-size:12px; font-weight:700; color:${isEffectivelyAvailable ? '#16a34a' : '#dc2626'};">
-                            ${isEffectivelyAvailable ? '供應中' : '售完'}
-                        </span>
-                    </label>
-                </div>
-            </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(310px, 1fr)); gap:12px;">
         `;
+
+        groupOpts.forEach((opt, idx) => {
+            const isManaged = opt.stockQuantity !== null && opt.stockQuantity !== undefined;
+            const qtyVal = isManaged ? opt.stockQuantity : "";
+            const isEffectivelyAvailable = !!opt.isAvailable && (!isManaged || opt.stockQuantity > 0);
+            const canMoveUp = idx > 0;
+            const canMoveDown = idx < groupOpts.length - 1;
+
+            let statusBadge = `<span style="font-size:11px; font-weight:800; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:12px; border:1px solid #a7f3d0;">♾️ 不限數量</span>`;
+            if (!isEffectivelyAvailable) {
+                statusBadge = `<span style="font-size:11px; font-weight:800; color:#dc2626; background:#fef2f2; padding:2px 8px; border-radius:12px; border:1px solid #fecaca;">🔴 ${isManaged && opt.stockQuantity <= 0 ? '已售完 (0 份)' : '暫停供應'}</span>`;
+            } else if (isManaged) {
+                statusBadge = `<span style="font-size:11px; font-weight:800; color:${opt.stockQuantity <= 5 ? '#d97706' : '#2563eb'}; background:${opt.stockQuantity <= 5 ? '#fffbeb' : '#eff6ff'}; padding:2px 8px; border-radius:12px; border:1px solid ${opt.stockQuantity <= 5 ? '#fde68a' : '#bfdbfe'};">📦 剩 ${opt.stockQuantity} 份</span>`;
+            }
+
+            html += `
+                <div style="background:#ffffff; border:1.5px solid ${!isEffectivelyAvailable ? '#fca5a5' : '#e2e8f0'}; border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; box-shadow:0 1px 4px rgba(0,0,0,0.04);">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                        <div style="min-width:0; cursor:pointer;" onclick="openEditOptionModal(${opt.id})" title="點擊編輯此配菜">
+                            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
+                                <strong style="font-size:15px; color:#1e293b; text-decoration:underline dotted #cbd5e1; text-underline-offset:3px;">${escapeHtmlAdmin(opt.name)}</strong>
+                            </div>
+                            ${opt.englishName ? `<div style="font-size:11px; color:#64748b; margin-top:1px;">${escapeHtmlAdmin(opt.englishName)}</div>` : ''}
+                            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:4px;">
+                                <span style="font-size:12px; color:#b45309; background:#fef8e7; border:1px solid #f2da9d; padding:1px 7px; border-radius:6px; font-weight:800;">+NT$ ${opt.extraPrice}</span>
+                                ${opt.tag ? `<span style="font-size:10px; background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:4px; font-weight:700;">${escapeHtmlAdmin(opt.tag)}</span>` : ''}
+                                <span style="font-size:10px; color:#94a3b8;">順序 #${idx + 1}</span>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0;">
+                            ${statusBadge}
+                            <div style="display:flex; gap:4px; align-items:center;">
+                                <button type="button" style="width:24px; height:24px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:5px; font-size:11px; cursor:${canMoveUp ? 'pointer' : 'not-allowed'}; opacity:${canMoveUp ? '1' : '0.35'};" ${canMoveUp ? `onclick="moveOptionOrder(${opt.id}, -1)"` : 'disabled'} title="往前移">⬆️</button>
+                                <button type="button" style="width:24px; height:24px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:5px; font-size:11px; cursor:${canMoveDown ? 'pointer' : 'not-allowed'}; opacity:${canMoveDown ? '1' : '0.35'};" ${canMoveDown ? `onclick="moveOptionOrder(${opt.id}, 1)"` : 'disabled'} title="往後移">⬇️</button>
+                                <button type="button" class="btn-kds-action print" style="padding:4px 10px; font-size:12px; font-weight:700;" onclick="openEditOptionModal(${opt.id})">✏️ 編輯</button>
+                                <button type="button" class="btn-kds-action cancel" style="padding:4px 8px; font-size:12px;" onclick="deleteOptionItem(${opt.id})" title="刪除配菜">🗑️</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:8px; border-top:1px dashed #cbd5e1; flex-wrap:wrap;">
+                        <div style="display:inline-flex; align-items:center; gap:4px;">
+                            <span style="font-size:11px; font-weight:700; color:#475569; margin-right:2px;">庫存:</span>
+                            <button type="button" style="width:28px; height:28px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:6px; font-weight:900; cursor:pointer;" onclick="quickStepOptionStock(${opt.id}, -1)">-</button>
+                            <input type="number" id="optionStockInput_${opt.id}" class="option-quota-input" data-id="${opt.id}" value="${qtyVal}" placeholder="不限" style="width:56px; height:28px; text-align:center; font-size:13px; font-weight:800; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff;" onchange="saveSingleOptionStock(${opt.id})">
+                            <button type="button" style="width:28px; height:28px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:6px; font-weight:900; cursor:pointer;" onclick="quickStepOptionStock(${opt.id}, 1)">+</button>
+                            <button type="button" style="font-size:11px; padding:4px 7px; background:#e2e8f0; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; font-weight:700;" onclick="setOptionStockUnlimited(${opt.id})" title="改為不限數量">不限</button>
+                        </div>
+                        <label class="stock-toggle-switch" style="margin:0;">
+                            <span class="switch">
+                                <input type="checkbox" ${isEffectivelyAvailable ? 'checked' : ''} onchange="toggleOptionStock(${opt.id})">
+                                <span class="slider"></span>
+                            </span>
+                            <span style="font-size:12px; font-weight:700; color:${isEffectivelyAvailable ? '#16a34a' : '#dc2626'};">
+                                ${isEffectivelyAvailable ? '供應中' : '售完'}
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            `;
+        });
+
+        html += `</div></div>`;
     });
 
     container.innerHTML = html;
+}
+
+function handleEditOptionStockInput(el) {
+    const valStr = (el.value || "").trim();
+    const availCb = document.getElementById("editOptionAvailable");
+    if (!availCb) return;
+    if (valStr === "" || valStr === "-1") {
+        availCb.checked = true;
+    } else {
+        const num = parseInt(valStr, 10);
+        if (!isNaN(num)) {
+            availCb.checked = num > 0;
+        }
+    }
+}
+
+function setEditOptionStockPreset(val) {
+    const input = document.getElementById("editOptionStock");
+    if (!input) return;
+    input.value = val;
+    handleEditOptionStockInput(input);
+}
+
+async function moveOptionOrder(optionId, direction) {
+    const target = allOptionItems.find(o => o.id === optionId);
+    if (!target) return;
+
+    const sameGroup = allOptionItems.filter(o => (o.groupName || "美式餐盤自選配料") === (target.groupName || "美式餐盤自選配料"));
+    const idx = sameGroup.findIndex(o => o.id === optionId);
+    const swapIdx = idx + direction;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= sameGroup.length) return;
+
+    const reordered = [...sameGroup];
+    const tmp = reordered[idx];
+    reordered[idx] = reordered[swapIdx];
+    reordered[swapIdx] = tmp;
+
+    const payload = reordered.map((o, i) => ({
+        id: o.id,
+        displayOrder: i + 1
+    }));
+
+    try {
+        const res = await fetch("/api/admin/options/reorder", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            showAdminToast("✅ 配菜顯示順序已更新！");
+            loadAdminMenu();
+        } else {
+            showAdminToast("排序更新失敗");
+        }
+    } catch (e) {
+        showAdminToast("連線錯誤，排序更新失敗");
+    }
 }
 
 function populateOptionGroupSelect(selectedGroup) {
@@ -2240,16 +2334,17 @@ function populateOptionGroupSelect(selectedGroup) {
     ).join("");
 }
 
-function openCreateOptionModal() {
+function openCreateOptionModal(defaultGroup) {
+    const targetGroup = defaultGroup || "美式餐盤自選配料";
     document.getElementById("editOptionId").value = "";
-    populateOptionGroupSelect("美式餐盤自選配料");
+    populateOptionGroupSelect(targetGroup);
     document.getElementById("editOptionName").value = "";
     document.getElementById("editOptionEnglish").value = "";
     document.getElementById("editOptionExtraPrice").value = "0";
-    const sideCount = allOptionItems.filter(o => o.groupName === "美式餐盤自選配料").length;
-    document.getElementById("editOptionOrder").value = String(sideCount + 1);
+    const groupCount = allOptionItems.filter(o => o.groupName === targetGroup).length;
+    document.getElementById("editOptionOrder").value = String(groupCount + 1);
     document.getElementById("editOptionStock").value = "";
-    document.getElementById("editOptionTag").value = "";
+    document.getElementById("editOptionTag").value = targetGroup === "限量加購" ? "限量加購 售完為止" : "";
     document.getElementById("editOptionAvailable").checked = true;
 
     document.getElementById("editOptionModalTitle").textContent = "➕ 新增美式配菜 / 加購品項";

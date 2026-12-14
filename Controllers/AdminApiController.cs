@@ -408,8 +408,8 @@ namespace GoldenCornOrder.Controllers
         {
             var items = await _context.MenuItems
                 .Include(m => m.Category)
-                .Include(m => m.OptionGroups)
-                    .ThenInclude(g => g.Options)
+                .Include(m => m.OptionGroups.OrderBy(g => g.DisplayOrder))
+                    .ThenInclude(g => g.Options.OrderBy(o => o.DisplayOrder))
                 .OrderBy(m => m.CategoryId)
                 .ThenBy(m => m.DisplayOrder)
                 .ToListAsync();
@@ -960,6 +960,51 @@ namespace GoldenCornOrder.Controllers
                 opt.IsAvailable = isAvailable;
             }
 
+            // Ensure all RequiresPlateSides plates have this option synced (prevents drift across plates)
+            var allPlateItems = await _context.MenuItems
+                .Include(m => m.OptionGroups)
+                    .ThenInclude(g => g.Options)
+                .Where(m => m.RequiresPlateSides)
+                .ToListAsync();
+
+            int addedMissingCount = 0;
+            foreach (var plate in allPlateItems)
+            {
+                var grp = plate.OptionGroups.FirstOrDefault(g => g.Name == newGroupName);
+                if (grp == null)
+                {
+                    var isSideGroup = newGroupName == "美式餐盤自選配料";
+                    grp = new OptionGroup
+                    {
+                        MenuItemId = plate.Id,
+                        Name = newGroupName,
+                        EnglishName = isSideGroup ? "SIDE DISHES" : "LIMITED ADD-ON",
+                        Description = isSideGroup ? "美式餐盤附贈自選配料（以上擇一）" : "限量加購，售完為止",
+                        IsRequired = isSideGroup,
+                        MinSelect = isSideGroup ? 1 : 0,
+                        MaxSelect = 1,
+                        DisplayOrder = isSideGroup ? 1 : 2,
+                        Options = new List<OptionItem>()
+                    };
+                    plate.OptionGroups.Add(grp);
+                }
+
+                if (!grp.Options.Any(o => o.Name == newName || matchingIds.Contains(o.Id)))
+                {
+                    grp.Options.Add(new OptionItem
+                    {
+                        Name = newName,
+                        EnglishName = englishName,
+                        ExtraPrice = extraPrice,
+                        Tag = tag,
+                        DisplayOrder = displayOrder,
+                        StockQuantity = stockQty,
+                        IsAvailable = isAvailable
+                    });
+                    addedMissingCount++;
+                }
+            }
+
             await _context.SaveChangesAsync();
 
             return Ok(new
@@ -974,8 +1019,43 @@ namespace GoldenCornOrder.Controllers
                 displayOrder,
                 stockQuantity = stockQty,
                 isAvailable,
-                updatedCount = matchingOptions.Count
+                updatedCount = matchingOptions.Count + addedMissingCount
             });
+        }
+
+        // POST: api/admin/options/reorder
+        [HttpPost("options/reorder")]
+        public async Task<IActionResult> ReorderOptions([FromBody] List<OptionReorderItemDto> items)
+        {
+            if (items == null || items.Count == 0)
+            {
+                return BadRequest(new { message = "無排序更新資料" });
+            }
+
+            foreach (var r in items)
+            {
+                var option = await _context.OptionItems
+                    .Include(o => o.OptionGroup)
+                    .FirstOrDefaultAsync(o => o.Id == r.Id);
+
+                if (option == null) continue;
+
+                var groupName = option.OptionGroup?.Name;
+                var optionName = option.Name;
+
+                var matchingOptions = await _context.OptionItems
+                    .Include(o => o.OptionGroup)
+                    .Where(o => o.Name == optionName && (groupName == null || (o.OptionGroup != null && o.OptionGroup.Name == groupName)))
+                    .ToListAsync();
+
+                foreach (var opt in matchingOptions)
+                {
+                    opt.DisplayOrder = r.DisplayOrder;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+            return Ok(new { success = true, message = "配菜顯示順序已同步更新！" });
         }
 
         // DELETE: api/admin/options/{id}
