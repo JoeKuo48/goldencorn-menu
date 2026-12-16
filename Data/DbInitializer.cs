@@ -175,7 +175,7 @@ namespace GoldenCornOrder.Data
                         new() { Name = "美式奶油玉米", EnglishName = "Creamed Corn", ExtraPrice = 0, DisplayOrder = 2, IsAvailable = true },
                         new() { Name = "薯塊沙拉", EnglishName = "Potato Salad", ExtraPrice = 10, DisplayOrder = 3, IsAvailable = true },
                         new() { Name = "火烤起司紅薯", EnglishName = "Sweet Potato With Cheese", ExtraPrice = 20, DisplayOrder = 4, IsAvailable = true },
-                        new() { Name = "咖哩優格水煮蛋", EnglishName = "Curry Egg Salad", ExtraPrice = 20, DisplayOrder = 5, IsAvailable = true }
+                        new() { Name = "咖哩優格蛋沙拉", EnglishName = "Curry Egg Salad", ExtraPrice = 20, DisplayOrder = 5, IsAvailable = true }
                     }
                 };
 
@@ -322,11 +322,11 @@ namespace GoldenCornOrder.Data
 
             // 1. 美式餐盤（GOLDEN BBQ PLATE）
             UpsertMenuItem(catPlates.Id, "德州燻烤牛胸肉", "Texas Smoked Brisket", 250, "冠軍香料柴火48小時熟成，不一定每天都有。", "主廚推薦", true, 1, "/img/2.jpg", true);
-            UpsertMenuItem(catPlates.Id, "柴燻慢烤豬沙朗", "Texas Smoked Pork Collar", 210, "獨門香料慢烤18小時,香氣逼人軟嫩不油膩。", "招牌", true, 2, "/img/2.jpg", false);
+            UpsertMenuItem(catPlates.Id, "柴燻慢烤豬沙朗", "Texas Smoked Pork Collar", 210, "獨門香料慢烤18小時,香氣逼人軟嫩不油膩。", "最近缺貨(跪)", true, 2, "/img/2.jpg", false);
             UpsertMenuItem(catPlates.Id, "燒烤厚切豬排", "Texas BBQ Pork Chop", 200, "豬沙朗是煙燻路線！厚切豬排是碳烤風味！", "嫩", true, 3, "/img/2.jpg", true);
             UpsertMenuItem(catPlates.Id, "克里奧萊姆雞腿排", "Creole Chicken Thigh", 190, "南方香料醃製, 烤出焦香外皮與飽滿肉汁。", "人氣", true, 4, "/img/2.jpg", true);
             UpsertMenuItem(catPlates.Id, "卡津風味海鮮總匯", "Cajun Grilled Seafood", 280, "卡津為路易斯安那州的經典風味，煙燻及溫和草本香氣。有魚有蛤蠣有中卷。", "剛好有去蚵仔寮", true, 5, "/img/2.jpg", true);
-            UpsertMenuItem(catPlates.Id, "萊姆炭香鮭魚菲力", "Grilled Lime Salmon Fillet", 240, "蚵仔寮直送整條鮭魚只取菲力(可能會有小細刺請小心)", "海港直送", true, 6, "/img/2.jpg", false);
+            UpsertMenuItem(catPlates.Id, "萊姆炭香鮭魚菲力", "Grilled Lime Salmon Fillet", 250, "鮭魚菲力有誰不愛？這次改厚片不切丁。", "海港直送", true, 6, "/img/2.jpg", true);
             UpsertMenuItem(catPlates.Id, "克里奧萊姆鮮蝦", "Creole Shrimp", 230, "南方香料醃製, 淡淡地萊姆清香，大火炙燒脆彈鮮甜。", "這批很大所以是4隻", true, 7, "/img/2.jpg", true);
 
             // 2. 美墨小點（SNACKS）
@@ -337,11 +337,12 @@ namespace GoldenCornOrder.Data
             UpsertMenuItem(catSnacks.Id, "海鹽經典美式細薯", "Classic American Fries with Sea Salt", 70, "通常餐酒館才吃得到", null, false, 5, "/img/4.jpg", true);
             UpsertMenuItem(catSnacks.Id, "辣辣的花椒細薯", "Fries with Confit Garlic and Chili", 80, "辣辣的麻麻的", "微辣推薦", false, 6, "/img/4.jpg", true);
             UpsertMenuItem(catSnacks.Id, "燻烤起司馬鈴薯", "Smoked Potato with Cheese", 80, "最近買的都很大顆，兩人一顆剛剛好。塞入傑克寇比起司，不是化學的起司醬。", null, false, 7, "/img/4.jpg", true);
+            UpsertMenuItem(catSnacks.Id, "整圈洋蔥圈", "Fried Onion", 110, "有點無聊卻不可或缺。不喜歡洋蔥碎，就是要整圈的。", "我是綠葉", false, 8, "/img/2.jpg", true);
 
             // 3. 吃點蔬菜（VEGETABLE）
             UpsertMenuItem(catVeggies.Id, "咖哩起司白花椰", "Curry Cheese Cauliflower", 130, "一早在哈囉市場看到漂亮新鮮的菜就買了。", null, false, 1, "/img/5.jpg", true);
             UpsertMenuItem(catVeggies.Id, "燒烤厚切櫛瓜", "Grilled Thick Cut Zucchini", 110, "厚切才爽快", null, false, 2, "/img/5.jpg", true);
-            UpsertMenuItem(catVeggies.Id, "燒烤杏鮑菇", "Grilled King Oyster Mushroom", 110, "烤菇需要耐心，梅納反應很重要。", null, false, 3, "/img/5.jpg", false);
+            UpsertMenuItem(catVeggies.Id, "燒烤杏鮑菇", "Grilled King Oyster Mushroom", 110, "烤菇需要耐心，梅納反應很重要。", null, false, 3, "/img/5.jpg", true);
 
             // 4. 醬料（SAUCE）
             UpsertMenuItem(catSauces.Id, "卡羅萊納BBQ燒烤醬", "Carolina BBQ Sauce", 20, "手工熬煮一不小心就燒焦。經典道地濃郁酸甜，胡椒的微微辣是大人的口味。", null, false, 1, "/img/6.jpg", true);
@@ -350,7 +351,11 @@ namespace GoldenCornOrder.Data
             UpsertMenuItem(catSauces.Id, "咖哩酸奶醬", "Curry Yogurt Sauce", 15, "香料味比較重的黃咖哩，也是什麼都可以沾，除了牛胸。", null, false, 4, "/img/2.jpg", true);
 
             // 5. 美式轟趴（Party Food）
-            UpsertMenuItem(catPartyFood.Id, "炸物派對", "GC Platter", 380, "魚柳、雞柳、菇菇和玉米一次包辦。", "隱藏菜單", false, 1, "/img/2.jpg", false);
+            UpsertMenuItem(catPartyFood.Id, "炸物派對", "GC Platter", 320, "鬼頭刀、土雞柳和菇菇一次包辦。", "想到才出", false, 1, "/img/2.jpg", true);
+            UpsertMenuItem(catPartyFood.Id, "菜菜派對", "GC Veggies", 280, "櫛瓜、菇菇、白花椰和黃玉米通通到齊。附上燒烤醬和咖哩酸奶醬。", "均衡一下", false, 2, "/img/2.jpg", true);
+            UpsertMenuItem(catPartyFood.Id, "豬肋排配細薯獨享餐", "BBQ Pork Ribs", 380, "豬肋排有夠費工。獨享餐是四根，加上海量薯條一人吃會很飽。", "獨門風味(四根)", false, 3, "/img/2.jpg", true);
+            UpsertMenuItem(catPartyFood.Id, "豬肋排配細薯雙人餐", "BBQ Pork Ribs", 450, "有夠費工。雙人餐一人三根，薯條比獨享餐還多。", "獨門風味(六根)", false, 4, "/img/2.jpg", true);
+            UpsertMenuItem(catPartyFood.Id, "艾莉西亞布朗尼", "Alicia's Brownie", 120, "堅持用法國70%發酵可可，討厭加泡打粉所以成品扁扁的。太多人敲碗，限量上線。一塊是1~2人份。", "限量", false, 5, "/img/2.jpg", false);
 
             // 確保所有餐盤自選配料預設為上架可用狀態
             var allPlateOptions = context.OptionItems
@@ -360,7 +365,7 @@ namespace GoldenCornOrder.Data
 
             foreach (var opt in allPlateOptions)
             {
-                if (opt.Name == "薯塊沙拉" || opt.Name == "咖哩優格水煮蛋" || opt.Name == "蘋果捲心菜" || opt.Name == "美式奶油玉米" || opt.Name == "火烤起司紅薯")
+                if (opt.Name == "薯塊沙拉" || opt.Name == "咖哩優格蛋沙拉" || opt.Name == "蘋果捲心菜" || opt.Name == "美式奶油玉米" || opt.Name == "火烤起司紅薯")
                 {
                     opt.IsAvailable = true;
                 }
