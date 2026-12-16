@@ -336,7 +336,8 @@
             font-weight: 600;
         }
 
-        .dish-badge {
+        .dish-badge,
+        .dish-badge.rec {
             font-size: 10.5px;
             font-weight: 800;
             padding: 2px 8px;
@@ -345,12 +346,6 @@
             color: #92400e;
             border: 1px solid #fde68a;
             white-space: nowrap;
-        }
-
-        .dish-badge.rec {
-            background: #fee2e2;
-            color: #991b1b;
-            border-color: #fecaca;
         }
 
         .dish-price {
@@ -409,9 +404,9 @@
         }
 
         .side-item-pill.addon {
-            background: #fef2f2;
-            border-color: #fecaca;
-            color: #991b1b;
+            background: #fef3c7;
+            border-color: #f2da9d;
+            color: #92400e;
             font-weight: 800;
         }
 
@@ -797,7 +792,7 @@
                         <div class="dish-top-row">
                             <div class="dish-title-group">
                                 <span class="dish-name-tw">德州燻烤牛胸肉</span>
-                                <span class="dish-badge rec">主廚推薦</span>
+                                <span class="dish-badge">主廚推薦</span>
                             </div>
                             <span class="dish-price">NT$ 250</span>
                         </div>
@@ -862,7 +857,7 @@
                         <div class="dish-top-row">
                             <div class="dish-title-group">
                                 <span class="dish-name-tw">柴燻慢烤豬沙朗</span>
-                                <span class="dish-badge rec">招牌必點</span>
+                                <span class="dish-badge">招牌必點</span>
                             </div>
                             <span class="dish-price">NT$ 210</span>
                         </div>
@@ -908,7 +903,7 @@
                         <span class="side-item-pill">美式奶油玉米 (+NT$0)</span>
                         <span class="side-item-pill">薯塊沙拉 (+NT$10)</span>
                         <span class="side-item-pill">火烤起司紅薯 (+NT$20)</span>
-                        <span class="side-item-pill">咖哩優格水煮蛋 (+NT$20)</span>
+                        <span class="side-item-pill">咖哩優格蛋沙拉 (+NT$20)</span>
                         <span class="side-item-pill addon">+NT$10 雞汁小米飯 (限量加購 售完為止)</span>
                     </div>
                 </div>
@@ -933,7 +928,7 @@
                         <div class="snack-info">
                             <div class="snack-title-line">
                                 <span class="snack-title">美式燒烤玉米肋排</span>
-                                <span class="dish-badge rec">必點招牌</span>
+                                <span class="dish-badge">必點招牌</span>
                             </div>
                             <div class="snack-desc">Golden Corn招牌必點！特調醬料刷烤，沾酸奶醬實在太搭</div>
                         </div>
@@ -1188,7 +1183,7 @@
                         <div class="dish-top-row">
                             <div class="dish-title-group">
                                 <span class="dish-name-tw">${escSheetHtml(item.name)}</span>
-                                ${item.badge ? `<span class="dish-badge ${item.badge.includes('推薦') || item.badge.includes('招牌') ? 'rec' : ''}">${escSheetHtml(item.badge)}</span>` : ''}
+                                ${item.badge ? `<span class="dish-badge">${escSheetHtml(item.badge)}</span>` : ''}
                             </div>
                             <span class="dish-price">NT$ ${item.price}</span>
                         </div>
@@ -1254,7 +1249,7 @@
                             <div class="snack-info">
                                 <div class="snack-title-line">
                                     <span class="snack-title">${escSheetHtml(item.name)}</span>
-                                    ${item.badge ? `<span class="dish-badge ${item.badge.includes('招牌') ? 'rec' : ''}">${escSheetHtml(item.badge)}</span>` : ''}
+                                    ${item.badge ? `<span class="dish-badge">${escSheetHtml(item.badge)}</span>` : ''}
                                 </div>
                                 ${item.description ? `<div class="snack-desc">${escSheetHtml(item.description)}</div>` : ''}
                             </div>
@@ -1275,7 +1270,7 @@
                                 <div class="snack-info">
                                     <div class="snack-title-line">
                                         <span class="snack-title">${escSheetHtml(item.name)}</span>
-                                        ${item.badge ? `<span class="dish-badge rec">${escSheetHtml(item.badge)}</span>` : ''}
+                                        ${item.badge ? `<span class="dish-badge">${escSheetHtml(item.badge)}</span>` : ''}
                                     </div>
                                     ${item.description ? `<div class="snack-desc">${escSheetHtml(item.description)}</div>` : ''}
                                 </div>
