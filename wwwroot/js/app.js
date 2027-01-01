@@ -37,7 +37,12 @@ async function loadSettings() {
 }
 
 function isLiveInvoiceEnabled() {
-    return !!(storeSettings && storeSettings.AmegoEnabled === "true" && storeSettings.AmegoIsSandbox !== "true");
+    return !!(
+        storeSettings &&
+        storeSettings.AmegoEnabled === "true" &&
+        storeSettings.AmegoSandboxMode !== "true" &&
+        storeSettings.AmegoUberEatsOnly === "false"
+    );
 }
 
 function renderStoreSettings() {
@@ -1047,6 +1052,15 @@ function setPaymentMethod(method) {
     }
 }
 
+function setNeedUtensils(need) {
+    const inp = document.getElementById("orderNeedUtensils");
+    if (inp) inp.value = need ? "true" : "false";
+    const btnNo = document.getElementById("btnUtensilsNo");
+    const btnYes = document.getElementById("btnUtensilsYes");
+    if (btnNo) btnNo.classList.toggle("active", !need);
+    if (btnYes) btnYes.classList.toggle("active", !!need);
+}
+
 function setInvoiceMode(mode) {
     const modeInput = document.getElementById("orderInvoiceMode");
     if (modeInput) modeInput.value = mode;
@@ -1086,7 +1100,10 @@ async function submitOrder() {
     const tableNum = (document.getElementById("orderTableNumber")?.value || "").trim();
     const pickupTime = (document.getElementById("orderPickupTime")?.value || "").trim();
     const paymentMethod = document.getElementById("orderPaymentMethod")?.value || "Cash";
-    const customerNote = (document.getElementById("orderCustomerNote")?.value || "").trim();
+    const needUtensils = document.getElementById("orderNeedUtensils")?.value === "true";
+    const rawCustomerNote = (document.getElementById("orderCustomerNote")?.value || "").trim();
+    const utensilsTag = needUtensils ? "【🍴 需要餐具】" : "【🌱 不需餐具】";
+    const customerNote = rawCustomerNote ? `${utensilsTag} ${rawCustomerNote}` : utensilsTag;
     const invoiceMode = document.getElementById("orderInvoiceMode")?.value || "paper";
     let carrierId = null;
     let buyerTaxId = null;

@@ -628,14 +628,20 @@ function renderSingleKdsCard(order) {
     cardHtml += `</div>`;
 
     if (order.customerNote) {
+        const needsUtensils = order.customerNote.includes("需要餐具");
+        const noUtensils = order.customerNote.includes("不需餐具");
+        const utensilsPill = needsUtensils
+            ? `<span style="display:inline-block; background:#fef3c7; color:#b45309; border:1px solid #f59e0b; padding:1px 7px; border-radius:6px; font-weight:800; font-size:12px; margin-right:6px;">🍴 需要餐具</span>`
+            : (noUtensils ? `<span style="display:inline-block; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:1px 7px; border-radius:6px; font-weight:700; font-size:11.5px; margin-right:6px;">🌱 不需餐具</span>` : "");
+        const cleanedNote = order.customerNote.replace(/【🍴 需要餐具】\s*|【🌱 不需餐具】\s*/g, "").trim();
         cardHtml += `
             <div class="kds-note-box">
-                <strong>全單備註：</strong>${order.customerNote}
+                ${utensilsPill}${cleanedNote ? `<strong>全單備註：</strong>${cleanedNote}` : (!utensilsPill ? `<strong>全單備註：</strong>${order.customerNote}` : '')}
             </div>
         `;
     }
 
-    const showCollectInvBtn = order.orderStatus !== "Cancelled" && order.invoiceStatus !== "Issued";
+    const showCollectInvBtn = !isAmegoUberEatsOnly() && order.orderStatus !== "Cancelled" && order.invoiceStatus !== "Issued";
     cardHtml += `
             <div class="kds-card-footer">
                 <div class="kds-total-text">NT$ ${order.totalAmount}</div>
@@ -940,7 +946,15 @@ function getStatusName(st) {
     return st;
 }
 
+let adminStoreSettings = {};
+function isAmegoUberEatsOnly() {
+    return adminStoreSettings.AmegoUberEatsOnly !== "false";
+}
+
 function renderInvoiceBadge(order) {
+    if (isAmegoUberEatsOnly() && order.invoiceStatus !== "Issued") {
+        return "";
+    }
     if (order.invoiceStatus === "Issued" && order.invoiceNumber) {
         const fmtInv = formatInvNum(order.invoiceNumber);
         const carrierDesc = order.carrierId
@@ -2138,7 +2152,7 @@ function renderOptionStockToggles() {
                     optionMap.set(key, {
                         ...o,
                         groupName: g.name,
-                        groupOrder: g.displayOrder || (g.name === "美式餐盤自選配料" ? 1 : 2)
+                        groupOrder: g.name === "美式餐盤自選配料" ? 1 : (g.name === "限量加購" ? 2 : (g.name === "口味選擇" ? 3 : (g.displayOrder || 4)))
                     });
                 }
             });
@@ -2167,11 +2181,14 @@ function renderOptionStockToggles() {
     let html = "";
     groupedMap.forEach((groupOpts, groupName) => {
         const isMainSide = groupName === "美式餐盤自選配料";
-        const groupIcon = isMainSide ? "🥗" : "🍚";
-        const groupHint = isMainSide ? "餐盤必選 1 項 · 點擊名稱或「編輯」即可修改" : "限量加購項目 · 可自由調整加價與庫存";
-        const headerBg = isMainSide ? "#f0fdf4" : "#fefce8";
-        const headerBorder = isMainSide ? "#bbf7d0" : "#fde68a";
-        const headerColor = isMainSide ? "#166534" : "#92400e";
+        const isFlavor = groupName === "口味選擇";
+        const groupIcon = isMainSide ? "🥗" : (isFlavor ? "🍗" : "🍚");
+        const groupHint = isMainSide
+            ? "餐盤必選 1 項 · 點擊名稱或「編輯」即可修改"
+            : (isFlavor ? "單品必選口味（如燒烤萊姆二節翅：原味 / BBQ）" : "限量加購項目 · 可自由調整加價與庫存");
+        const headerBg = isMainSide ? "#f0fdf4" : (isFlavor ? "#fff7ed" : "#fefce8");
+        const headerBorder = isMainSide ? "#bbf7d0" : (isFlavor ? "#fed7aa" : "#fde68a");
+        const headerColor = isMainSide ? "#166534" : (isFlavor ? "#9a3412" : "#92400e");
 
         html += `
             <div>
@@ -2623,6 +2640,7 @@ async function loadAdminSettings() {
         const res = await fetch("/api/settings");
         if (!res.ok) return;
         const settings = await res.json();
+        adminStoreSettings = settings || {};
 
         if (document.getElementById("settingStoreName")) document.getElementById("settingStoreName").value = settings.StoreName || "";
         if (document.getElementById("settingBrandSub")) document.getElementById("settingBrandSub").value = settings.BrandSub || "";
@@ -2651,6 +2669,7 @@ async function loadAdminSettings() {
         // 光貿電子發票設定
         if (document.getElementById("settingAmegoEnabled")) document.getElementById("settingAmegoEnabled").value = settings.AmegoEnabled || "false";
         if (document.getElementById("settingAmegoSandboxMode")) document.getElementById("settingAmegoSandboxMode").value = settings.AmegoSandboxMode !== undefined ? settings.AmegoSandboxMode : "true";
+        if (document.getElementById("settingAmegoUberEatsOnly")) document.getElementById("settingAmegoUberEatsOnly").value = settings.AmegoUberEatsOnly !== undefined ? settings.AmegoUberEatsOnly : "true";
         if (document.getElementById("settingAmegoSellerTaxId")) document.getElementById("settingAmegoSellerTaxId").value = settings.AmegoSellerTaxId || "62053728";
         if (document.getElementById("settingAmegoSellerName")) document.getElementById("settingAmegoSellerName").value = settings.AmegoSellerName || "微倫米有限公司";
         const keyBadge = document.getElementById("amegoAppKeyStatusBadge");
@@ -2677,6 +2696,7 @@ async function saveAmegoSettings() {
     const payload = {
         AmegoEnabled: document.getElementById("settingAmegoEnabled")?.value || "false",
         AmegoSandboxMode: document.getElementById("settingAmegoSandboxMode")?.value || "true",
+        AmegoUberEatsOnly: document.getElementById("settingAmegoUberEatsOnly")?.value || "true",
         AmegoSellerTaxId: (document.getElementById("settingAmegoSellerTaxId")?.value || "62053728").trim(),
         AmegoSellerName: (document.getElementById("settingAmegoSellerName")?.value || "微倫米有限公司").trim(),
         AmegoAppKey: (document.getElementById("settingAmegoAppKey")?.value || "").trim()
@@ -2692,7 +2712,8 @@ async function saveAmegoSettings() {
             const inp = document.getElementById("settingAmegoAppKey");
             if (inp) inp.value = "";
             showAdminToast("🧾 光貿電子發票設定已安全儲存！");
-            loadAdminSettings();
+            await loadAdminSettings();
+            if (typeof loadAdminOrders === "function") loadAdminOrders();
         } else {
             showAdminToast("❌ 儲存光貿設定失敗");
         }
