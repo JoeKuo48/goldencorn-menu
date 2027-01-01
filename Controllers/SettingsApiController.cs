@@ -28,12 +28,25 @@ namespace GoldenCornOrder.Controllers
             dict["IsLiveOpen"] = isLiveOpen ? "true" : "false";
             dict["CurrentTaiwanTime"] = TaiwanTimeHelper.Now.ToString("yyyy-MM-dd HH:mm");
 
+            // 確保 /api/settings 永不被手機瀏覽器快取
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+            Response.Headers["Pragma"] = "no-cache";
+            Response.Headers["Expires"] = "0";
+
             // 保護敏感金鑰，不將光貿 AppKey 明碼傳給公開前台
             var hasEnvKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AMEGO_APP_KEY"));
             var hasDbKey = dict.TryGetValue("AmegoAppKey", out var dbKey) && !string.IsNullOrWhiteSpace(dbKey);
             dict["AmegoAppKeyConfigured"] = (hasEnvKey || hasDbKey) ? "true" : "false";
             dict.Remove("AmegoAppKey");
             dict.Remove("LineChannelAccessToken");
+
+            // 預設為「僅連動 Uber Eats 開票模式」；同時向下相容舊版快取 app.js（強制隱藏前台載具/統編區塊）
+            var isUberEatsOnly = !dict.TryGetValue("AmegoUberEatsOnly", out var ueOnlyVal) || ueOnlyVal != "false";
+            dict["AmegoUberEatsOnly"] = isUberEatsOnly ? "true" : "false";
+            if (isUberEatsOnly)
+            {
+                dict["AmegoIsSandbox"] = "true";
+            }
 
             return Ok(dict);
         }
