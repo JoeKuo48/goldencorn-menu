@@ -16,7 +16,7 @@
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <script src="/js/admin.js?v=5.4"></script>
+    <script src="/js/admin.js?v=5.5"></script>
 </head>
 <body>
 
@@ -522,8 +522,16 @@
                 </div>
 
                 <p style="font-size:13px; color:#475569; line-height:1.6; margin-bottom:14px;">
-                    啟用後，線上付款訂單按下<strong>【接單製作 ➔】</strong>會自動呼叫光貿開立發票：<strong>有載具只出銷貨明細</strong>、<strong>無載具自動出「電子發票證明聯(含條碼+雙QR Code)＋銷貨明細」</strong>；現場現金單收款時可用<strong>鏡頭掃描客人載具</strong>再開立！
+                    可選擇<strong>「僅連動 Uber Eats 開票」</strong>（僅透過右上角【🛵 UberEats開發票】串光貿開立，現場／線上客人不開立、前台不顯示載具欄位），或切換為<strong>「全通路自動開票」</strong>。
                 </p>
+
+                <div class="form-group">
+                    <label class="form-label" for="settingAmegoUberEatsOnly">開票適用通路模式</label>
+                    <select id="settingAmegoUberEatsOnly" class="form-control" style="font-weight:700;">
+                        <option value="true">🛵 僅連動 Uber Eats 開票（現場與線上客人不開發票）</option>
+                        <option value="false">🏪 全通路自動開票（Uber Eats ＋ 現場與線上客人皆開立）</option>
+                    </select>
+                </div>
 
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
                     <div class="form-group">

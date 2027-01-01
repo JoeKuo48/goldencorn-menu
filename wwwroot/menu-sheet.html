@@ -1203,11 +1203,12 @@
             categories.forEach(c => {
                 (c.menuItems || []).forEach(m => {
                     (m.optionGroups || []).forEach(g => {
+                        if (g.name !== "美式餐盤自選配料" && g.name !== "限量加購") return;
                         (g.options || []).forEach(o => {
                             const key = `${g.name}::${o.name}`;
                             if (seenKeys.has(key)) return;
                             seenKeys.add(key);
-                            if (g.name === "美式餐盤自選配料" || g.isRequired) {
+                            if (g.name === "美式餐盤自選配料") {
                                 sideOpts.push(o);
                             } else {
                                 addOnOpts.push(o);
@@ -1244,6 +1245,8 @@
                     </div>
                 `;
                 snacksCat.menuItems.forEach(item => {
+                    const flavorGrp = (item.optionGroups || []).find(g => g.name === "口味選擇" && g.options && g.options.length > 0);
+                    const flavorHint = flavorGrp ? `（${flavorGrp.options.map(o => `${escSheetHtml(o.name)}${o.extraPrice > 0 ? ` +$${o.extraPrice}` : ''}`).join(" / ")}）` : "";
                     leftHtml += `
                         <div class="snack-card">
                             <div class="snack-info">
@@ -1251,7 +1254,7 @@
                                     <span class="snack-title">${escSheetHtml(item.name)}</span>
                                     ${item.badge ? `<span class="dish-badge">${escSheetHtml(item.badge)}</span>` : ''}
                                 </div>
-                                ${item.description ? `<div class="snack-desc">${escSheetHtml(item.description)}</div>` : ''}
+                                ${(item.description || flavorHint) ? `<div class="snack-desc">${escSheetHtml(item.description || "")}${flavorHint}</div>` : ''}
                             </div>
                             <span class="snack-price">NT$ ${item.price}</span>
                         </div>

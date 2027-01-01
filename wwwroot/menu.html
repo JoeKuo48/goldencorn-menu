@@ -289,6 +289,23 @@
                     </div>
                 </div>
 
+                <!-- Utensils Choice -->
+                <div class="form-group">
+                    <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>餐具需求</span>
+                        <span style="font-size:11.5px; color:#059669; font-weight:normal;">響應環保，請依需求選擇</span>
+                    </label>
+                    <div class="dining-type-group" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <button type="button" class="btn-dining-toggle active" id="btnUtensilsNo" onclick="setNeedUtensils(false)">
+                            🌱 不需要餐具
+                        </button>
+                        <button type="button" class="btn-dining-toggle" id="btnUtensilsYes" onclick="setNeedUtensils(true)">
+                            🍴 需要餐具
+                        </button>
+                    </div>
+                    <input type="hidden" id="orderNeedUtensils" value="false">
+                </div>
+
                 <!-- Order Remarks -->
                 <div class="form-group">
                     <label class="form-label" for="orderCustomerNote">全單備註說明</label>
@@ -633,6 +650,6 @@
     <!-- Toast Notification Element -->
     <div class="toast-msg" id="toastMsg">通知訊息</div>
 
-    <script src="/js/app.js?v=5.2"></script>
+    <script src="/js/app.js?v=5.3"></script>
 </body>
 </html>
