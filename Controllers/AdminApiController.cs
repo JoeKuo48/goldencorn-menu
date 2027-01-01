@@ -175,7 +175,8 @@ namespace GoldenCornOrder.Controllers
                 if (order.PaymentStatus == "Paid")
                 {
                     var cfg = await _amegoService.GetConfigAsync();
-                    if (cfg.Enabled)
+                    // 若設定為「僅連動 Uber Eats 開票模式」，門市與線上點餐不自動開立發票，僅出廚房明細
+                    if (cfg.Enabled && !cfg.UberEatsOnly)
                     {
                         invoiceResult = await _amegoService.IssueOrderInvoiceAsync(order);
                         if (invoiceResult.Success)
@@ -309,6 +310,16 @@ namespace GoldenCornOrder.Controllers
             if (order == null)
             {
                 return NotFound(new { message = "找不到該訂單" });
+            }
+
+            var cfgCheck = await _amegoService.GetConfigAsync();
+            if (cfgCheck.UberEatsOnly)
+            {
+                return BadRequest(new
+                {
+                    success = false,
+                    message = "目前設定為「僅連動 Uber Eats 開票模式」，現場與線上訂單不開發票；如需開啟門市開票請至「門市與安全設定」調整。"
+                });
             }
 
             if (!string.IsNullOrWhiteSpace(dto?.PaymentMethod))
@@ -526,43 +537,57 @@ namespace GoldenCornOrder.Controllers
 
             if (item.RequiresPlateSides)
             {
-                if (item.OptionGroups == null || !item.OptionGroups.Any())
+                if (item.OptionGroups == null || !item.OptionGroups.Any(g => g.Name == "美式餐盤自選配料"))
                 {
                     var templateItem = await _context.MenuItems
                         .Include(m => m.OptionGroups)
                             .ThenInclude(g => g.Options)
-                        .FirstOrDefaultAsync(m => m.RequiresPlateSides && m.OptionGroups.Any() && m.Id != item.Id);
+                        .FirstOrDefaultAsync(m => m.RequiresPlateSides && m.OptionGroups.Any(g => g.Name == "美式餐盤自選配料") && m.Id != item.Id);
 
                     if (templateItem != null)
                     {
-                        item.OptionGroups = templateItem.OptionGroups.Select(g => new OptionGroup
+                        item.OptionGroups ??= new List<OptionGroup>();
+                        foreach (var g in templateItem.OptionGroups.Where(g => g.Name == "美式餐盤自選配料" || g.Name == "限量加購"))
                         {
-                            Name = g.Name,
-                            EnglishName = g.EnglishName,
-                            Description = g.Description,
-                            IsRequired = g.IsRequired,
-                            MinSelect = g.MinSelect,
-                            MaxSelect = g.MaxSelect,
-                            DisplayOrder = g.DisplayOrder,
-                            Options = g.Options.Select(o => new OptionItem
+                            if (!item.OptionGroups.Any(eg => eg.Name == g.Name))
                             {
-                                Name = o.Name,
-                                EnglishName = o.EnglishName,
-                                ExtraPrice = o.ExtraPrice,
-                                IsAvailable = o.IsAvailable,
-                                StockQuantity = o.StockQuantity,
-                                DisplayOrder = o.DisplayOrder,
-                                Tag = o.Tag
-                            }).ToList()
-                        }).ToList();
+                                item.OptionGroups.Add(new OptionGroup
+                                {
+                                    Name = g.Name,
+                                    EnglishName = g.EnglishName,
+                                    Description = g.Description,
+                                    IsRequired = g.IsRequired,
+                                    MinSelect = g.MinSelect,
+                                    MaxSelect = g.MaxSelect,
+                                    DisplayOrder = g.DisplayOrder,
+                                    Options = g.Options.Select(o => new OptionItem
+                                    {
+                                        Name = o.Name,
+                                        EnglishName = o.EnglishName,
+                                        ExtraPrice = o.ExtraPrice,
+                                        IsAvailable = o.IsAvailable,
+                                        StockQuantity = o.StockQuantity,
+                                        DisplayOrder = o.DisplayOrder,
+                                        Tag = o.Tag
+                                    }).ToList()
+                                });
+                            }
+                        }
                     }
                 }
             }
             else
             {
+                // 只移除餐盤自選配料與限量加購，保留單品專屬選項（例如燒烤萊姆二節翅的「口味選擇」）
                 if (item.OptionGroups != null && item.OptionGroups.Any())
                 {
-                    _context.OptionGroups.RemoveRange(item.OptionGroups);
+                    var plateOnlyGroups = item.OptionGroups
+                        .Where(g => g.Name == "美式餐盤自選配料" || g.Name == "限量加購")
+                        .ToList();
+                    if (plateOnlyGroups.Count > 0)
+                    {
+                        _context.OptionGroups.RemoveRange(plateOnlyGroups);
+                    }
                 }
             }
 
@@ -769,37 +794,42 @@ namespace GoldenCornOrder.Controllers
                 isAvailable = false;
             }
 
-            // Ensure all plate items (RequiresPlateSides) have this OptionGroup
-            var plateItems = await _context.MenuItems
-                .Include(m => m.OptionGroups)
-                    .ThenInclude(g => g.Options)
-                .Where(m => m.RequiresPlateSides)
-                .ToListAsync();
+            var isSharedPlateGroup = groupName == "美式餐盤自選配料" || groupName == "限量加購";
 
             var targetGroups = await _context.OptionGroups
                 .Include(g => g.Options)
                 .Where(g => g.Name == groupName)
                 .ToListAsync();
 
-            foreach (var plate in plateItems)
+            if (isSharedPlateGroup)
             {
-                if (!plate.OptionGroups.Any(g => g.Name == groupName))
+                // Ensure all plate items (RequiresPlateSides) have this OptionGroup
+                var plateItems = await _context.MenuItems
+                    .Include(m => m.OptionGroups)
+                        .ThenInclude(g => g.Options)
+                    .Where(m => m.RequiresPlateSides)
+                    .ToListAsync();
+
+                foreach (var plate in plateItems)
                 {
-                    var isSideGroup = groupName == "美式餐盤自選配料";
-                    var newGroup = new OptionGroup
+                    if (!plate.OptionGroups.Any(g => g.Name == groupName))
                     {
-                        MenuItemId = plate.Id,
-                        Name = groupName,
-                        EnglishName = isSideGroup ? "SIDE DISHES" : "LIMITED ADD-ON",
-                        Description = isSideGroup ? "美式餐盤附贈自選配料（以上擇一）" : "限量加購，售完為止",
-                        IsRequired = isSideGroup,
-                        MinSelect = isSideGroup ? 1 : 0,
-                        MaxSelect = 1,
-                        DisplayOrder = isSideGroup ? 1 : 2,
-                        Options = new List<OptionItem>()
-                    };
-                    plate.OptionGroups.Add(newGroup);
-                    targetGroups.Add(newGroup);
+                        var isSideGroup = groupName == "美式餐盤自選配料";
+                        var newGroup = new OptionGroup
+                        {
+                            MenuItemId = plate.Id,
+                            Name = groupName,
+                            EnglishName = isSideGroup ? "SIDE DISHES" : "LIMITED ADD-ON",
+                            Description = isSideGroup ? "美式餐盤附贈自選配料（以上擇一）" : "限量加購，售完為止",
+                            IsRequired = isSideGroup,
+                            MinSelect = isSideGroup ? 1 : 0,
+                            MaxSelect = 1,
+                            DisplayOrder = isSideGroup ? 1 : 2,
+                            Options = new List<OptionItem>()
+                        };
+                        plate.OptionGroups.Add(newGroup);
+                        targetGroups.Add(newGroup);
+                    }
                 }
             }
 
@@ -960,48 +990,51 @@ namespace GoldenCornOrder.Controllers
                 opt.IsAvailable = isAvailable;
             }
 
-            // Ensure all RequiresPlateSides plates have this option synced (prevents drift across plates)
-            var allPlateItems = await _context.MenuItems
-                .Include(m => m.OptionGroups)
-                    .ThenInclude(g => g.Options)
-                .Where(m => m.RequiresPlateSides)
-                .ToListAsync();
-
+            // Only sync across all RequiresPlateSides plates for shared plate groups (not item-specific groups like 口味選擇)
             int addedMissingCount = 0;
-            foreach (var plate in allPlateItems)
+            if (newGroupName == "美式餐盤自選配料" || newGroupName == "限量加購")
             {
-                var grp = plate.OptionGroups.FirstOrDefault(g => g.Name == newGroupName);
-                if (grp == null)
-                {
-                    var isSideGroup = newGroupName == "美式餐盤自選配料";
-                    grp = new OptionGroup
-                    {
-                        MenuItemId = plate.Id,
-                        Name = newGroupName,
-                        EnglishName = isSideGroup ? "SIDE DISHES" : "LIMITED ADD-ON",
-                        Description = isSideGroup ? "美式餐盤附贈自選配料（以上擇一）" : "限量加購，售完為止",
-                        IsRequired = isSideGroup,
-                        MinSelect = isSideGroup ? 1 : 0,
-                        MaxSelect = 1,
-                        DisplayOrder = isSideGroup ? 1 : 2,
-                        Options = new List<OptionItem>()
-                    };
-                    plate.OptionGroups.Add(grp);
-                }
+                var allPlateItems = await _context.MenuItems
+                    .Include(m => m.OptionGroups)
+                        .ThenInclude(g => g.Options)
+                    .Where(m => m.RequiresPlateSides)
+                    .ToListAsync();
 
-                if (!grp.Options.Any(o => o.Name == newName || matchingIds.Contains(o.Id)))
+                foreach (var plate in allPlateItems)
                 {
-                    grp.Options.Add(new OptionItem
+                    var grp = plate.OptionGroups.FirstOrDefault(g => g.Name == newGroupName);
+                    if (grp == null)
                     {
-                        Name = newName,
-                        EnglishName = englishName,
-                        ExtraPrice = extraPrice,
-                        Tag = tag,
-                        DisplayOrder = displayOrder,
-                        StockQuantity = stockQty,
-                        IsAvailable = isAvailable
-                    });
-                    addedMissingCount++;
+                        var isSideGroup = newGroupName == "美式餐盤自選配料";
+                        grp = new OptionGroup
+                        {
+                            MenuItemId = plate.Id,
+                            Name = newGroupName,
+                            EnglishName = isSideGroup ? "SIDE DISHES" : "LIMITED ADD-ON",
+                            Description = isSideGroup ? "美式餐盤附贈自選配料（以上擇一）" : "限量加購，售完為止",
+                            IsRequired = isSideGroup,
+                            MinSelect = isSideGroup ? 1 : 0,
+                            MaxSelect = 1,
+                            DisplayOrder = isSideGroup ? 1 : 2,
+                            Options = new List<OptionItem>()
+                        };
+                        plate.OptionGroups.Add(grp);
+                    }
+
+                    if (!grp.Options.Any(o => o.Name == newName || matchingIds.Contains(o.Id)))
+                    {
+                        grp.Options.Add(new OptionItem
+                        {
+                            Name = newName,
+                            EnglishName = englishName,
+                            ExtraPrice = extraPrice,
+                            Tag = tag,
+                            DisplayOrder = displayOrder,
+                            StockQuantity = stockQty,
+                            IsAvailable = isAvailable
+                        });
+                        addedMissingCount++;
+                    }
                 }
             }
 
