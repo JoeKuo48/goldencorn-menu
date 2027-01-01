@@ -83,6 +83,33 @@ using (var scope = app.Services.CreateScope())
 
 app.UseCors("AllowAll");
 
+// 強制 HTML / JS / CSS 不被瀏覽器快取，確保顧客與店家永遠立即載入最新版本（圖片仍保留快取以維持載入速度）
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "";
+    var isNoCacheAsset =
+        path == "/" ||
+        path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".css", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/menu", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/admin", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/party", StringComparison.OrdinalIgnoreCase);
+
+    if (isNoCacheAsset)
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+            context.Response.Headers["Pragma"] = "no-cache";
+            context.Response.Headers["Expires"] = "0";
+            return Task.CompletedTask;
+        });
+    }
+
+    await next();
+});
+
 // Serve static files from wwwroot
 app.UseDefaultFiles();
 app.UseStaticFiles();
