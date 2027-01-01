@@ -85,11 +85,12 @@ namespace GoldenCornOrder.Services
             return TaxIdRegex.IsMatch(taxId);
         }
 
-        public async Task<(bool Enabled, bool IsSandbox, string TaxId, string AppKey, string SellerName)> GetConfigAsync()
+        public async Task<(bool Enabled, bool IsSandbox, bool UberEatsOnly, string TaxId, string AppKey, string SellerName)> GetConfigAsync()
         {
             var settings = await _context.StoreSettings.ToDictionaryAsync(s => s.Key, s => s.Value);
             var enabled = settings.TryGetValue("AmegoEnabled", out var en) && en == "true";
             var isSandbox = !settings.TryGetValue("AmegoSandboxMode", out var sb) || sb == "true";
+            var uberEatsOnly = !settings.TryGetValue("AmegoUberEatsOnly", out var ueOnly) || ueOnly != "false";
 
             var envTaxId = Environment.GetEnvironmentVariable("AMEGO_TAX_ID")?.Trim();
             var envAppKey = Environment.GetEnvironmentVariable("AMEGO_APP_KEY")?.Trim();
@@ -99,7 +100,7 @@ namespace GoldenCornOrder.Services
 
             if (isSandbox)
             {
-                return (enabled, true, SandboxTaxId, SandboxAppKey, $"{sellerName}(測試)");
+                return (enabled, true, uberEatsOnly, SandboxTaxId, SandboxAppKey, $"{sellerName}(測試)");
             }
 
             var taxId = !string.IsNullOrWhiteSpace(envTaxId)
@@ -110,7 +111,7 @@ namespace GoldenCornOrder.Services
                 ? envAppKey
                 : settings.GetValueOrDefault("AmegoAppKey", "").Trim();
 
-            return (enabled, false, taxId, appKey, sellerName);
+            return (enabled, false, uberEatsOnly, taxId, appKey, sellerName);
         }
 
         public async Task<AmegoIssueResult> IssueOrderInvoiceAsync(
