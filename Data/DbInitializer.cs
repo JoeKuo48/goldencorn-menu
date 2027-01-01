@@ -322,25 +322,25 @@ namespace GoldenCornOrder.Data
 
             // 1. 美式餐盤（GOLDEN BBQ PLATE）
             UpsertMenuItem(catPlates.Id, "德州燻烤牛胸肉", "Texas Smoked Brisket", 250, "冠軍香料柴火48小時熟成，不一定每天都有。", "主廚推薦", true, 1, "/img/2.jpg", true);
-            UpsertMenuItem(catPlates.Id, "柴燻慢烤豬沙朗", "Texas Smoked Pork Collar", 210, "獨門香料慢烤18小時,香氣逼人軟嫩不油膩。", "最近缺貨(跪)", true, 2, "/img/2.jpg", false);
-            UpsertMenuItem(catPlates.Id, "燒烤厚切豬排", "Texas BBQ Pork Chop", 200, "豬沙朗是煙燻路線！厚切豬排是碳烤風味！", "嫩", true, 3, "/img/2.jpg", true);
+            UpsertMenuItem(catPlates.Id, "柴燻慢烤豬沙朗", "Texas Smoked Pork Collar", 210, "獨門香料慢烤18小時,香氣逼人軟嫩不油膩。", "1/2起供應", true, 2, "/img/2.jpg", true);
+            UpsertMenuItem(catPlates.Id, "燒烤厚切豬排", "Texas BBQ Pork Chop", 200, "豬沙朗是煙燻路線！厚切豬排是碳烤風味！", "嫩", true, 3, "/img/2.jpg", false);
             UpsertMenuItem(catPlates.Id, "克里奧萊姆雞腿排", "Creole Chicken Thigh", 190, "南方香料醃製, 烤出焦香外皮與飽滿肉汁。", "人氣", true, 4, "/img/2.jpg", true);
-            UpsertMenuItem(catPlates.Id, "卡津風味海鮮總匯", "Cajun Grilled Seafood", 280, "卡津為路易斯安那州的經典風味，煙燻及溫和草本香氣。有魚有蛤蠣有中卷。", "剛好有去蚵仔寮", true, 5, "/img/2.jpg", true);
             UpsertMenuItem(catPlates.Id, "萊姆炭香鮭魚菲力", "Grilled Lime Salmon Fillet", 250, "鮭魚菲力有誰不愛？這次改厚片不切丁。", "海港直送", true, 6, "/img/2.jpg", true);
             UpsertMenuItem(catPlates.Id, "克里奧萊姆鮮蝦", "Creole Shrimp", 230, "南方香料醃製, 淡淡地萊姆清香，大火炙燒脆彈鮮甜。", "這批很大所以是4隻", true, 7, "/img/2.jpg", true);
 
             // 2. 美墨小點（SNACKS）
             UpsertMenuItem(catSnacks.Id, "美式酸奶炸雞柳條", "Chicken Tender with Yogurt", 130, "薄皮嫩雞，用酸奶和香料醃一晚才能賣。", null, false, 1, "/img/2.jpg", true);
+            UpsertMenuItem(catSnacks.Id, "燒烤萊姆二節翅", "BBQ Lime Chicken Wings", 170, "萊姆香氣，啤酒殺手。", "吮指八翅", false, 1, "/img/2.jpg", true);
             UpsertMenuItem(catSnacks.Id, "美式炸菇菇", "Cajun Deep-Fried Mushroom", 120, "通常是香菇與杏鮑菇。特調美式炸糊，附咖哩酸奶醬。", null, false, 2, "/img/2.jpg", true);
             UpsertMenuItem(catSnacks.Id, "美式燒烤玉米肋排", "Corn Ribs", 110, "Golden Corn招牌必點！特調醬料刷烤，沾酸奶醬實在太搭", "必點招牌", false, 3, "/img/4.jpg", true);
             UpsertMenuItem(catSnacks.Id, "黑松露醬細薯", "Fries with Black Truffle Sauce", 110, "酥脆鞋帶細薯拌入高檔黑松露醬", null, false, 4, "/img/4.jpg", true);
             UpsertMenuItem(catSnacks.Id, "海鹽經典美式細薯", "Classic American Fries with Sea Salt", 70, "通常餐酒館才吃得到", null, false, 5, "/img/4.jpg", true);
             UpsertMenuItem(catSnacks.Id, "辣辣的花椒細薯", "Fries with Confit Garlic and Chili", 80, "辣辣的麻麻的", "微辣推薦", false, 6, "/img/4.jpg", true);
-            UpsertMenuItem(catSnacks.Id, "燻烤起司馬鈴薯", "Smoked Potato with Cheese", 80, "最近買的都很大顆，兩人一顆剛剛好。塞入傑克寇比起司，不是化學的起司醬。", null, false, 7, "/img/4.jpg", true);
+            UpsertMenuItem(catSnacks.Id, "燻烤起司馬鈴薯", "Smoked Potato with Cheese", 80, "兩人一顆剛剛好。塞入傑克寇比起司，不是化學的起司醬。", null, false, 7, "/img/4.jpg", true);
             UpsertMenuItem(catSnacks.Id, "整圈洋蔥圈", "Fried Onion", 110, "有點無聊卻不可或缺。不喜歡洋蔥碎，就是要整圈的。", "我是綠葉", false, 8, "/img/2.jpg", true);
 
             // 3. 吃點蔬菜（VEGETABLE）
-            UpsertMenuItem(catVeggies.Id, "咖哩起司白花椰", "Curry Cheese Cauliflower", 130, "一早在哈囉市場看到漂亮新鮮的菜就買了。", null, false, 1, "/img/5.jpg", true);
+            UpsertMenuItem(catVeggies.Id, "咖哩起司白花椰", "Curry Cheese Cauliflower", 130, "去哈囉市場親自選購。咖哩跟白花椰真的很搭。", null, false, 1, "/img/5.jpg", false);
             UpsertMenuItem(catVeggies.Id, "燒烤厚切櫛瓜", "Grilled Thick Cut Zucchini", 110, "厚切才爽快", null, false, 2, "/img/5.jpg", true);
             UpsertMenuItem(catVeggies.Id, "燒烤杏鮑菇", "Grilled King Oyster Mushroom", 110, "烤菇需要耐心，梅納反應很重要。", null, false, 3, "/img/5.jpg", true);
 
@@ -348,14 +348,13 @@ namespace GoldenCornOrder.Data
             UpsertMenuItem(catSauces.Id, "卡羅萊納BBQ燒烤醬", "Carolina BBQ Sauce", 20, "手工熬煮一不小心就燒焦。經典道地濃郁酸甜，胡椒的微微辣是大人的口味。", null, false, 1, "/img/6.jpg", true);
             UpsertMenuItem(catSauces.Id, "燒烤酸辣醬", "BBQ Spicy Sauce", 20, "煙燻感的酸甜辣醬，偏酸微辣。", null, false, 2, "/img/2.jpg", true);
             UpsertMenuItem(catSauces.Id, "蒔蘿優格醬", "Ranch Sauce", 15, "蒔蘿與優格特調，簡單清爽什麼都能沾。", null, false, 3, "/img/6.jpg", true);
-            UpsertMenuItem(catSauces.Id, "咖哩酸奶醬", "Curry Yogurt Sauce", 15, "香料味比較重的黃咖哩，也是什麼都可以沾，除了牛胸。", null, false, 4, "/img/2.jpg", true);
+            UpsertMenuItem(catSauces.Id, "咖哩酸奶醬", "Curry Yogurt Sauce", 15, "香料味比較重的黃咖哩，也是什麼都可以沾，除了牛胸。", null, false, 4, "/img/2.jpg", false);
 
             // 5. 美式轟趴（Party Food）
-            UpsertMenuItem(catPartyFood.Id, "炸物派對", "GC Platter", 320, "鬼頭刀、土雞柳和菇菇一次包辦。", "想到才出", false, 1, "/img/2.jpg", true);
-            UpsertMenuItem(catPartyFood.Id, "菜菜派對", "GC Veggies", 280, "櫛瓜、菇菇、白花椰和黃玉米通通到齊。附上燒烤醬和咖哩酸奶醬。", "均衡一下", false, 2, "/img/2.jpg", true);
+            UpsertMenuItem(catPartyFood.Id, "炸物派對", "GC Platter", 320, "鬼頭刀、土雞柳和菇菇一次包辦。", "開趴首選", false, 1, "/img/2.jpg", false);
+            UpsertMenuItem(catPartyFood.Id, "菜菜派對", "GC Veggies", 280, "櫛瓜、菇菇、白花椰和黃玉米通通到齊。附上燒烤醬和咖哩酸奶醬。", "均衡一下", false, 2, "/img/2.jpg", false);
             UpsertMenuItem(catPartyFood.Id, "豬肋排配細薯獨享餐", "BBQ Pork Ribs", 380, "豬肋排有夠費工。獨享餐是四根，加上海量薯條一人吃會很飽。", "獨門風味(四根)", false, 3, "/img/2.jpg", true);
-            UpsertMenuItem(catPartyFood.Id, "豬肋排配細薯雙人餐", "BBQ Pork Ribs", 450, "有夠費工。雙人餐一人三根，薯條比獨享餐還多。", "獨門風味(六根)", false, 4, "/img/2.jpg", true);
-            UpsertMenuItem(catPartyFood.Id, "艾莉西亞布朗尼", "Alicia's Brownie", 120, "堅持用法國70%發酵可可，討厭加泡打粉所以成品扁扁的。太多人敲碗，限量上線。一塊是1~2人份。", "限量", false, 5, "/img/2.jpg", false);
+            UpsertMenuItem(catPartyFood.Id, "艾莉西亞布朗尼", "Alicia's Brownie", 120, "堅持用法國70%發酵可可跟好雞蛋。太多人敲碗，限量上線。一塊是1~2人份。", "限量", false, 5, "/img/2.jpg", true);
 
             // 確保所有餐盤自選配料預設為上架可用狀態
             var allPlateOptions = context.OptionItems
@@ -384,6 +383,42 @@ namespace GoldenCornOrder.Data
 
             context.SaveChanges();
             } // end if (!context.MenuItems.Any())
+
+            // 確保既有資料庫的「燒烤萊姆二節翅 / 燒烤萊姆雞翅」具備必選「口味選擇」（原味 / BBQ）
+            // 僅在尚未建立「口味選擇」群組時自動補上，不會覆蓋店長後續修改的名稱、價格或庫存！
+            var limeWingItems = context.MenuItems
+                .Include(m => m.OptionGroups)
+                    .ThenInclude(g => g.Options)
+                .Where(m => m.Name.Contains("萊姆二節翅") || m.Name.Contains("萊姆雞翅"))
+                .ToList();
+
+            bool wingsOptionsAdded = false;
+            foreach (var wingItem in limeWingItems)
+            {
+                if (!wingItem.OptionGroups.Any(g => g.Name == "口味選擇"))
+                {
+                    wingItem.OptionGroups.Add(new OptionGroup
+                    {
+                        Name = "口味選擇",
+                        EnglishName = "FLAVOR",
+                        Description = "請選擇雞翅口味（原味 / BBQ 二擇一）",
+                        IsRequired = true,
+                        MinSelect = 1,
+                        MaxSelect = 1,
+                        DisplayOrder = 1,
+                        Options = new List<OptionItem>
+                        {
+                            new() { Name = "原味", EnglishName = "Original Lime", ExtraPrice = 0, DisplayOrder = 1, IsAvailable = true },
+                            new() { Name = "BBQ", EnglishName = "BBQ Glazed", ExtraPrice = 10, DisplayOrder = 2, IsAvailable = true }
+                        }
+                    });
+                    wingsOptionsAdded = true;
+                }
+            }
+            if (wingsOptionsAdded)
+            {
+                context.SaveChanges();
+            }
 
             // Store Settings (保留店家所有設定，重啟或重新部屬絕對不覆蓋！)
             var defaultSettings = new Dictionary<string, (string Value, string Desc)>
@@ -486,6 +521,7 @@ namespace GoldenCornOrder.Data
                 ["LineAdminUserId"] = ("U5067df1005607f33be2f40ed4553d245", "老闆的 LINE User ID"),
                 ["AmegoEnabled"] = ("false", "光貿電子發票開關"),
                 ["AmegoSandboxMode"] = ("true", "光貿測試模式"),
+                ["AmegoUberEatsOnly"] = ("true", "僅連動 Uber Eats 開立電子發票 (true/false)"),
                 ["AmegoSellerTaxId"] = ("62053728", "公司統一編號"),
                 ["AmegoSellerName"] = ("微倫米有限公司", "營業人名稱"),
                 ["PopupNoticeEnabled"] = ("false", "進站彈窗開關"),
